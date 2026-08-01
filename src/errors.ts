@@ -1,0 +1,174 @@
+/**
+ * Typed errors thrown by the engine. Each carries a stable `code` string so
+ * consumers can branch on failure kind without matching on message text.
+ */
+
+export type RadonErrorCode =
+  | "rate_limit_exceeded"
+  | "code_not_found"
+  | "code_expired"
+  | "code_invalid"
+  | "max_attempts_exceeded"
+  | "session_not_found"
+  | "session_expired"
+  | "user_not_found"
+  | "invalid_config"
+  | "invalid_credentials"
+  | "email_exists"
+  | "password_not_set"
+  | "weak_password"
+  | "token_invalid"
+  | "oauth_error"
+  | "email_send_failed"
+  | "provider_not_configured";
+
+export class RadonError extends Error {
+  readonly code: RadonErrorCode;
+  constructor(code: RadonErrorCode, message: string) {
+    super(message);
+    this.name = "RadonError";
+    this.code = code;
+    // Restore prototype chain for instanceof across transpile targets.
+    Object.setPrototypeOf(this, new.target.prototype);
+  }
+}
+
+export class RateLimitError extends RadonError {
+  /** Milliseconds until the caller may retry. */
+  readonly retryAfterMs: number;
+  constructor(retryAfterMs: number) {
+    super(
+      "rate_limit_exceeded",
+      `Rate limit exceeded. Retry in ${Math.ceil(retryAfterMs / 1000)}s.`,
+    );
+    this.name = "RateLimitError";
+    this.retryAfterMs = retryAfterMs;
+  }
+}
+
+export class CodeNotFoundError extends RadonError {
+  constructor() {
+    super("code_not_found", "No active code found for this identifier.");
+    this.name = "CodeNotFoundError";
+  }
+}
+
+export class CodeExpiredError extends RadonError {
+  constructor() {
+    super("code_expired", "The code has expired.");
+    this.name = "CodeExpiredError";
+  }
+}
+
+export class CodeInvalidError extends RadonError {
+  /** Remaining attempts before lockout, if known. */
+  readonly attemptsRemaining?: number;
+  constructor(attemptsRemaining?: number) {
+    super("code_invalid", "The code is incorrect.");
+    this.name = "CodeInvalidError";
+    this.attemptsRemaining = attemptsRemaining;
+  }
+}
+
+export class MaxAttemptsError extends RadonError {
+  constructor() {
+    super(
+      "max_attempts_exceeded",
+      "Too many incorrect attempts. Request a new code.",
+    );
+    this.name = "MaxAttemptsError";
+  }
+}
+
+export class SessionNotFoundError extends RadonError {
+  constructor() {
+    super("session_not_found", "Session not found.");
+    this.name = "SessionNotFoundError";
+  }
+}
+
+export class SessionExpiredError extends RadonError {
+  constructor() {
+    super("session_expired", "The session has expired.");
+    this.name = "SessionExpiredError";
+  }
+}
+
+export class UserNotFoundError extends RadonError {
+  constructor() {
+    super("user_not_found", "User not found.");
+    this.name = "UserNotFoundError";
+  }
+}
+
+export class InvalidConfigError extends RadonError {
+  constructor(message: string) {
+    super("invalid_config", message);
+    this.name = "InvalidConfigError";
+  }
+}
+
+export class InvalidCredentialsError extends RadonError {
+  constructor() {
+    super("invalid_credentials", "Invalid email or password.");
+    this.name = "InvalidCredentialsError";
+  }
+}
+
+export class EmailExistsError extends RadonError {
+  constructor() {
+    super("email_exists", "An account with this email already exists.");
+    this.name = "EmailExistsError";
+  }
+}
+
+export class PasswordNotSetError extends RadonError {
+  constructor() {
+    super(
+      "password_not_set",
+      "This account has no password set. Use another sign-in method.",
+    );
+    this.name = "PasswordNotSetError";
+  }
+}
+
+export class WeakPasswordError extends RadonError {
+  constructor(message = "Password does not meet the minimum requirements.") {
+    super("weak_password", message);
+    this.name = "WeakPasswordError";
+  }
+}
+
+export class TokenInvalidError extends RadonError {
+  constructor(message = "The token is invalid or has expired.") {
+    super("token_invalid", message);
+    this.name = "TokenInvalidError";
+  }
+}
+
+export class OAuthError extends RadonError {
+  constructor(message: string) {
+    super("oauth_error", message);
+    this.name = "OAuthError";
+  }
+}
+
+export class EmailSendError extends RadonError {
+  /** The underlying transport error, if any. */
+  readonly cause?: unknown;
+  constructor(message: string, cause?: unknown) {
+    super("email_send_failed", message);
+    this.name = "EmailSendError";
+    this.cause = cause;
+  }
+}
+
+export class ProviderNotConfiguredError extends RadonError {
+  constructor(provider: string) {
+    super(
+      "provider_not_configured",
+      `The "${provider}" provider is not configured. Add it to the Radon constructor.`,
+    );
+    this.name = "ProviderNotConfiguredError";
+  }
+}

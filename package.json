@@ -1,0 +1,115 @@
+{
+  "name": "radon",
+  "version": "0.1.0",
+  "description": "Provider-agnostic, database-agnostic authentication engine. Bring your own database via a small adapter contract.",
+  "keywords": [
+    "auth",
+    "authentication",
+    "otp",
+    "one-time-code",
+    "passwordless",
+    "session",
+    "database-agnostic",
+    "adapter"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./adapters/memory": {
+      "types": "./dist/adapters/memory.d.ts",
+      "import": "./dist/adapters/memory.js",
+      "require": "./dist/adapters/memory.cjs"
+    },
+    "./adapters/mongo": {
+      "types": "./dist/adapters/mongo.d.ts",
+      "import": "./dist/adapters/mongo.js",
+      "require": "./dist/adapters/mongo.cjs"
+    },
+    "./adapters/postgres": {
+      "types": "./dist/adapters/postgres.d.ts",
+      "import": "./dist/adapters/postgres.js",
+      "require": "./dist/adapters/postgres.cjs"
+    },
+    "./adapters/mysql": {
+      "types": "./dist/adapters/mysql.d.ts",
+      "import": "./dist/adapters/mysql.js",
+      "require": "./dist/adapters/mysql.cjs"
+    },
+    "./adapters/prisma": {
+      "types": "./dist/adapters/prisma.d.ts",
+      "import": "./dist/adapters/prisma.js",
+      "require": "./dist/adapters/prisma.cjs"
+    },
+    "./adapters/supabase": {
+      "types": "./dist/adapters/supabase.d.ts",
+      "import": "./dist/adapters/supabase.js",
+      "require": "./dist/adapters/supabase.cjs"
+    },
+    "./adapters/firebase": {
+      "types": "./dist/adapters/firebase.d.ts",
+      "import": "./dist/adapters/firebase.js",
+      "require": "./dist/adapters/firebase.cjs"
+    },
+    "./adapters/sqlite": {
+      "types": "./dist/adapters/sqlite.d.ts",
+      "import": "./dist/adapters/sqlite.js",
+      "require": "./dist/adapters/sqlite.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "prepublishOnly": "npm run build"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "peerDependencies": {
+    "@supabase/supabase-js": ">=2",
+    "better-sqlite3": ">=9",
+    "firebase-admin": ">=11",
+    "mongoose": ">=7",
+    "mysql2": ">=3",
+    "pg": ">=8"
+  },
+  "peerDependenciesMeta": {
+    "@supabase/supabase-js": { "optional": true },
+    "better-sqlite3": { "optional": true },
+    "firebase-admin": { "optional": true },
+    "mongoose": { "optional": true },
+    "mysql2": { "optional": true },
+    "pg": { "optional": true }
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "^2.45.0",
+    "@types/better-sqlite3": "^7.6.11",
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.11.0",
+    "better-sqlite3": "^11.3.0",
+    "firebase-admin": "^12.5.0",
+    "mongoose": "^8.6.0",
+    "mysql2": "^3.11.0",
+    "pg": "^8.12.0",
+    "tsup": "^8.3.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}
