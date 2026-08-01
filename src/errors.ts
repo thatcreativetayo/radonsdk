@@ -20,7 +20,12 @@ export type RadonErrorCode =
   | "token_invalid"
   | "oauth_error"
   | "email_send_failed"
-  | "provider_not_configured";
+  | "provider_not_configured"
+  | "license_required"
+  | "license_invalid"
+  | "sms_send_failed"
+  | "webauthn_error"
+  | "totp_error";
 
 export class RadonError extends Error {
   readonly code: RadonErrorCode;
@@ -155,11 +160,11 @@ export class OAuthError extends RadonError {
 
 export class EmailSendError extends RadonError {
   /** The underlying transport error, if any. */
-  readonly cause?: unknown;
-  constructor(message: string, cause?: unknown) {
+  readonly sendCause?: unknown;
+  constructor(message: string, sendCause?: unknown) {
     super("email_send_failed", message);
     this.name = "EmailSendError";
-    this.cause = cause;
+    this.sendCause = sendCause;
   }
 }
 
@@ -170,5 +175,54 @@ export class ProviderNotConfiguredError extends RadonError {
       `The "${provider}" provider is not configured. Add it to the Radon constructor.`,
     );
     this.name = "ProviderNotConfiguredError";
+  }
+}
+
+const BUY_URL = "https://radon.dev/pro";
+
+export class LicenseRequiredError extends RadonError {
+  constructor(feature: string) {
+    super(
+      "license_required",
+      `"${feature}" is a Radon Pro feature and requires a license. ` +
+        `Set \`licenseKey\` in the Radon config and call \`await auth.init()\`. ` +
+        `Get a license at ${BUY_URL}.`,
+    );
+    this.name = "LicenseRequiredError";
+  }
+}
+
+export class LicenseInvalidError extends RadonError {
+  constructor(reason: string) {
+    super(
+      "license_invalid",
+      `Your Radon Pro license could not be verified: ${reason}. ` +
+        `Check the key, or get one at ${BUY_URL}.`,
+    );
+    this.name = "LicenseInvalidError";
+  }
+}
+
+export class SmsSendError extends RadonError {
+  /** The underlying transport error, if any. */
+  readonly sendCause?: unknown;
+  constructor(message: string, sendCause?: unknown) {
+    super("sms_send_failed", message);
+    this.name = "SmsSendError";
+    this.sendCause = sendCause;
+  }
+}
+
+export class WebAuthnError extends RadonError {
+  constructor(message: string) {
+    super("webauthn_error", message);
+    this.name = "WebAuthnError";
+  }
+}
+
+export class TotpError extends RadonError {
+  constructor(message: string) {
+    super("totp_error", message);
+    this.name = "TotpError";
   }
 }

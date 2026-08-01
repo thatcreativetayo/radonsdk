@@ -13,6 +13,7 @@ import { MemoryAdapter } from "../src/adapters/memory.js";
 
 // The engine tests were written against the class formerly named `Radon`.
 const Radon = RadonEngine;
+type Radon = RadonEngine;
 
 /** A controllable clock so tests never rely on wall-clock timing. */
 function makeClock(startMs = 1_700_000_000_000) {
@@ -85,9 +86,9 @@ describe("issueCode / verifyCode", () => {
     await radon.issueCode({ identifier: "a@b.com" });
     const err = await radon
       .verifyCode({ identifier: "a@b.com", code: "000000" })
-      .catch((e) => e);
+      .catch((e: unknown) => e);
     expect(err).toBeInstanceOf(CodeInvalidError);
-    expect(err.attemptsRemaining).toBe(4);
+    expect((err as CodeInvalidError).attemptsRemaining).toBe(4);
   });
 
   it("locks the code after max attempts", async () => {

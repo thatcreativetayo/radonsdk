@@ -1,14 +1,28 @@
 /**
- * Radon — a provider-agnostic, database-agnostic authentication engine.
+ * Radon — provider-agnostic, database-agnostic authentication.
  *
- * This entry point exports the core engine, the adapter contract, all shared
- * types, and the typed error classes. Database adapters live in separate
- * subpath modules (e.g. `radon/adapters/postgres`) so consumers only pull in
- * the driver they actually use.
+ * The top-level {@link Radon} SDK is the primary entry point: it wraps the core
+ * engine with concrete auth providers, email senders, and JWT sessions.
+ *
+ * Database adapters (`radon/adapters/*`), email senders (`radon/senders/*`), and
+ * framework integrations (`radon/integrations/*`) live in separate subpath
+ * modules so you only pull in what you use.
  */
 
-// Engine
-export { Radon, createRadon } from "./engine/radon.js";
+// ─── Top-level SDK (primary API) ──────────────────────────────────────────
+export { Radon, createRadon } from "./sdk/radon.js";
+export type {
+  RadonSdkConfig,
+  ProvidersConfig,
+  SdkSessionConfig,
+  EmailCodeConfig,
+  MagicLinkConfig,
+  EmailPasswordConfig,
+  GoogleConfig,
+} from "./sdk/config.js";
+
+// ─── Low-level engine (advanced use) ──────────────────────────────────────
+export { RadonEngine, createEngine } from "./engine/radon.js";
 export { resolveConfig } from "./engine/config.js";
 export {
   generateCode,
@@ -17,7 +31,42 @@ export {
   sha256Hasher,
 } from "./engine/crypto.js";
 
-// Adapter contract + write DTOs
+// ─── Sessions ──────────────────────────────────────────────────────────────
+export { SessionManager, verifyToken } from "./session/manager.js";
+export type {
+  SessionManagerOptions,
+  IssueOptions,
+  SessionToken,
+} from "./session/manager.js";
+export { signJwt, verifyJwt } from "./session/jwt.js";
+export type { JwtClaims, VerifyJwtOptions } from "./session/jwt.js";
+
+// ─── Providers (types + the classes, for direct use) ──────────────────────
+export { EmailCodeProvider } from "./providers/email-code.js";
+export { MagicLinkProvider } from "./providers/magic-link.js";
+export { EmailPasswordProvider } from "./providers/email-password.js";
+export { GoogleProvider } from "./providers/google.js";
+export type { GoogleProfile } from "./providers/google.js";
+export { bcryptHasher } from "./providers/password-hasher.js";
+export type { PasswordHasher } from "./providers/password-hasher.js";
+export {
+  defaultCodeTemplate,
+  defaultLinkTemplate,
+  defaultResetTemplate,
+} from "./providers/templates.js";
+export type { CodeTemplate, LinkTemplate } from "./providers/templates.js";
+
+// ─── Email senders (abstraction + combinator; transports are subpaths) ────
+export type {
+  EmailSender,
+  EmailMessage,
+  SendResult,
+  BaseSenderOptions,
+} from "./senders/types.js";
+export { multiSender } from "./senders/multi.js";
+export type { MultiSenderOptions } from "./senders/multi.js";
+
+// ─── Adapter contract + entities + config ─────────────────────────────────
 export type {
   RadonAdapter,
   CreateUserData,
@@ -27,8 +76,6 @@ export type {
   UpdateOneTimeCodeData,
   CreateSessionData,
 } from "./types/adapter.js";
-
-// Entities
 export type {
   Metadata,
   CodePurpose,
@@ -37,8 +84,6 @@ export type {
   RadonOneTimeCode,
   RadonSession,
 } from "./types/entities.js";
-
-// Config
 export type {
   RadonConfig,
   ResolvedConfig,
@@ -49,21 +94,7 @@ export type {
   Hasher,
 } from "./types/config.js";
 
-// Public method inputs/results
-export type {
-  IssueCodeInput,
-  IssueCodeResult,
-  VerifyCodeInput,
-  VerifyCodeResult,
-  ResolveUserInput,
-  ResolveUserResult,
-  CreateSessionInput,
-  CreateSessionResult,
-  VerifySessionResult,
-  CleanupResult,
-} from "./types/results.js";
-
-// Errors
+// ─── Errors ──────────────────────────────────────────────────────────────
 export {
   RadonError,
   RateLimitError,
@@ -75,5 +106,27 @@ export {
   SessionExpiredError,
   UserNotFoundError,
   InvalidConfigError,
+  InvalidCredentialsError,
+  EmailExistsError,
+  PasswordNotSetError,
+  WeakPasswordError,
+  TokenInvalidError,
+  OAuthError,
+  EmailSendError,
+  ProviderNotConfiguredError,
+  LicenseRequiredError,
+  LicenseInvalidError,
+  SmsSendError,
+  WebAuthnError,
+  TotpError,
 } from "./errors.js";
 export type { RadonErrorCode } from "./errors.js";
+
+// ─── Pro config types (the classes/impls live under radon/pro/*) ──────────
+export type {
+  OAuthProviderConfig,
+  PhoneOtpConfig,
+  TotpConfig,
+  WebAuthnConfig,
+  LicenseConfig,
+} from "./sdk/config.js";

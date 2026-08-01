@@ -1,16 +1,24 @@
 {
   "name": "radon",
   "version": "0.1.0",
-  "description": "Provider-agnostic, database-agnostic authentication engine. Bring your own database via a small adapter contract.",
+  "description": "Provider-agnostic, database-agnostic authentication for Node. Email codes, magic links, password auth, Google OAuth, JWT sessions, and framework integrations — bring your own database.",
   "keywords": [
     "auth",
     "authentication",
     "otp",
     "one-time-code",
+    "magic-link",
     "passwordless",
+    "oauth",
+    "google-oauth",
+    "jwt",
     "session",
+    "email-password",
     "database-agnostic",
-    "adapter"
+    "nextjs",
+    "express",
+    "fastify",
+    "hono"
   ],
   "license": "MIT",
   "type": "module",
@@ -63,6 +71,106 @@
       "import": "./dist/adapters/sqlite.js",
       "require": "./dist/adapters/sqlite.cjs"
     },
+    "./senders": {
+      "types": "./dist/senders/index.d.ts",
+      "import": "./dist/senders/index.js",
+      "require": "./dist/senders/index.cjs"
+    },
+    "./senders/resend": {
+      "types": "./dist/senders/resend.d.ts",
+      "import": "./dist/senders/resend.js",
+      "require": "./dist/senders/resend.cjs"
+    },
+    "./senders/sendgrid": {
+      "types": "./dist/senders/sendgrid.d.ts",
+      "import": "./dist/senders/sendgrid.js",
+      "require": "./dist/senders/sendgrid.cjs"
+    },
+    "./senders/postmark": {
+      "types": "./dist/senders/postmark.d.ts",
+      "import": "./dist/senders/postmark.js",
+      "require": "./dist/senders/postmark.cjs"
+    },
+    "./senders/ses": {
+      "types": "./dist/senders/ses.d.ts",
+      "import": "./dist/senders/ses.js",
+      "require": "./dist/senders/ses.cjs"
+    },
+    "./integrations/next": {
+      "types": "./dist/integrations/next.d.ts",
+      "import": "./dist/integrations/next.js",
+      "require": "./dist/integrations/next.cjs"
+    },
+    "./integrations/express": {
+      "types": "./dist/integrations/express.d.ts",
+      "import": "./dist/integrations/express.js",
+      "require": "./dist/integrations/express.cjs"
+    },
+    "./integrations/fastify": {
+      "types": "./dist/integrations/fastify.d.ts",
+      "import": "./dist/integrations/fastify.js",
+      "require": "./dist/integrations/fastify.cjs"
+    },
+    "./integrations/hono": {
+      "types": "./dist/integrations/hono.d.ts",
+      "import": "./dist/integrations/hono.js",
+      "require": "./dist/integrations/hono.cjs"
+    },
+    "./pro": {
+      "types": "./dist/pro/index.d.ts",
+      "import": "./dist/pro/index.js",
+      "require": "./dist/pro/index.cjs"
+    },
+    "./pro/oauth": {
+      "types": "./dist/pro/oauth.d.ts",
+      "import": "./dist/pro/oauth.js",
+      "require": "./dist/pro/oauth.cjs"
+    },
+    "./pro/sms": {
+      "types": "./dist/pro/sms.d.ts",
+      "import": "./dist/pro/sms.js",
+      "require": "./dist/pro/sms.cjs"
+    },
+    "./pro/totp": {
+      "types": "./dist/pro/totp.d.ts",
+      "import": "./dist/pro/totp.js",
+      "require": "./dist/pro/totp.cjs"
+    },
+    "./pro/webauthn": {
+      "types": "./dist/pro/webauthn.d.ts",
+      "import": "./dist/pro/webauthn.js",
+      "require": "./dist/pro/webauthn.cjs"
+    },
+    "./pro/integrations/nestjs": {
+      "types": "./dist/pro/integrations/nestjs.d.ts",
+      "import": "./dist/pro/integrations/nestjs.js",
+      "require": "./dist/pro/integrations/nestjs.cjs"
+    },
+    "./pro/integrations/koa": {
+      "types": "./dist/pro/integrations/koa.d.ts",
+      "import": "./dist/pro/integrations/koa.js",
+      "require": "./dist/pro/integrations/koa.cjs"
+    },
+    "./pro/integrations/sveltekit": {
+      "types": "./dist/pro/integrations/sveltekit.d.ts",
+      "import": "./dist/pro/integrations/sveltekit.js",
+      "require": "./dist/pro/integrations/sveltekit.cjs"
+    },
+    "./pro/integrations/nuxt": {
+      "types": "./dist/pro/integrations/nuxt.d.ts",
+      "import": "./dist/pro/integrations/nuxt.js",
+      "require": "./dist/pro/integrations/nuxt.cjs"
+    },
+    "./pro/integrations/remix": {
+      "types": "./dist/pro/integrations/remix.d.ts",
+      "import": "./dist/pro/integrations/remix.js",
+      "require": "./dist/pro/integrations/remix.cjs"
+    },
+    "./pro/integrations/astro": {
+      "types": "./dist/pro/integrations/astro.d.ts",
+      "import": "./dist/pro/integrations/astro.js",
+      "require": "./dist/pro/integrations/astro.cjs"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -82,7 +190,12 @@
   "engines": {
     "node": ">=18"
   },
+  "dependencies": {
+    "bcryptjs": "^2.4.3"
+  },
   "peerDependencies": {
+    "@aws-sdk/client-sesv2": ">=3",
+    "@simplewebauthn/server": ">=9",
     "@supabase/supabase-js": ">=2",
     "better-sqlite3": ">=9",
     "firebase-admin": ">=11",
@@ -91,6 +204,8 @@
     "pg": ">=8"
   },
   "peerDependenciesMeta": {
+    "@aws-sdk/client-sesv2": { "optional": true },
+    "@simplewebauthn/server": { "optional": true },
     "@supabase/supabase-js": { "optional": true },
     "better-sqlite3": { "optional": true },
     "firebase-admin": { "optional": true },
@@ -100,6 +215,7 @@
   },
   "devDependencies": {
     "@supabase/supabase-js": "^2.45.0",
+    "@types/bcryptjs": "^2.4.6",
     "@types/better-sqlite3": "^7.6.11",
     "@types/node": "^22.0.0",
     "@types/pg": "^8.11.0",

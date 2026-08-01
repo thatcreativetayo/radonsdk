@@ -1,398 +1,562 @@
 # Radon
 
-A provider-agnostic, database-agnostic authentication **engine**. Radon owns the
-security logic — one-time code generation, expiry, rate limiting, single-use
-invalidation, merge-by-email account linking, and sessions — and delegates all
-persistence to a small **adapter** contract. Bring your own database.
+Authentication for Node that you actually own. Email codes, magic links,
+email + password (with reset), and Google OAuth — over **any** database, with
+**any** email provider, wired into **your** framework in a few lines. No hosted
+service, no per-MAU pricing, no vendor lock-in.
 
-> This package is the **engine + adapter contract + database adapters** only.
-> Auth *providers* (email code, OAuth, magic link, …) are built on top of these
-> primitives and ship separately.
+```ts
+import { Radon } from "radon";
+import { postgresAdapter } from "radon/adapters/postgres";
+import { resendSender } from "radon/senders/resend";
 
-- **Dual CJS + ESM**, fully typed.
-- **7 database adapters**, each a separate import so you only pull in the driver
-  you use: MongoDB, PostgreSQL, MySQL, Prisma, Supabase, Firebase/Firestore,
-  SQLite. Plus an in-memory adapter for tests.
-- **Secrets never hit your database in plaintext.** Codes and session tokens are
-  SHA-256 hashed by the engine before storage and compared in constant time.
+const auth = new Radon({
+  adapter: postgresAdapter(pool),
+  session: { secret: process.env.RADON_SECRET! },
+  providers: {
+    emailCode:     { sender: resendSender({ apiKey, from: "you@app.com" }) },
+    magicLink:     { sender: resendSender({ apiKey, from: "you@app.com" }), baseUrl: "https://app.com/verify" },
+    emailPassword: { sender: resendSender({ apiKey, from: "you@app.com" }), resetUrl: "https://app.com/reset" },
+    google:        { clientId, clientSecret, redirectUri: "https://app.com/api/auth/google/callback" },
+  },
+});
+```
+
+- **Bring your own database** — MongoDB, PostgreSQL, MySQL, Prisma, Supabase,
+  Firebase, SQLite. One small adapter contract; swap freely.
+- **Bring your own email** — Resend (default), SendGrid, Postmark, AWS SES, or a
+  failover chain across several.
+- **Four framework integrations** — Next.js, Express, Fastify, Hono. Prebuilt
+  routes + middleware, not hand-wired routing.
+- **Stateless JWT sessions** you can verify in your own middleware.
+- **Secrets never stored in the clear** — codes and session tokens are hashed
+  before they touch your database; passwords are bcrypt-hashed.
 
 ---
 
-## Install
+## 5-minute setup
+
+### 1. Install
 
 ```bash
 npm install radon
-# then install ONLY the driver for your database:
-npm install pg                      # PostgreSQL
-npm install mysql2                  # MySQL
-npm install mongoose                # MongoDB
-npm install better-sqlite3          # SQLite
-npm install @supabase/supabase-js   # Supabase
-npm install firebase-admin          # Firebase / Firestore
-# Prisma: use your existing @prisma/client
+# your database driver (pick one):
+npm install pg              # or mongoose / mysql2 / better-sqlite3 / @supabase/supabase-js / firebase-admin
 ```
 
-## Quick start
+Email transports (Resend/SendGrid/Postmark) use `fetch` — **no SDK to install**.
+(Only AWS SES needs `@aws-sdk/client-sesv2`.)
+
+### 2. Set two env vars
+
+```bash
+RADON_SECRET=$(openssl rand -hex 32)   # signs JWT sessions & link tokens
+RESEND_API_KEY=re_...                  # or your chosen provider's key
+```
+
+### 3. Create the Radon instance
 
 ```ts
-import { createRadon } from "radon";
-import { PostgresAdapter } from "radon/adapters/postgres";
+// lib/auth.ts
+import { Radon } from "radon";
+import { postgresAdapter } from "radon/adapters/postgres";
+import { resendSender } from "radon/senders/resend";
 import { Pool } from "pg";
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-const radon = createRadon({ adapter: new PostgresAdapter(pool) });
-
-await radon.init(); // creates tables (adapters that support DDL)
-
-// 1. Issue a one-time code (deliver `code` to the user however you like)
-const { code, expiresAt } = await radon.issueCode({ identifier: "user@example.com" });
-
-// 2. Verify it (single-use, rate-limited, attempt-locked)
-const { identifier } = await radon.verifyCode({ identifier: "user@example.com", code });
-
-// 3. Resolve to a user (merge-by-email across providers) and open a session
-const { user } = await radon.resolveUser({
-  email: identifier,
-  provider: "email",
-  providerAccountId: identifier,
+const sender = resendSender({
+  apiKey: process.env.RESEND_API_KEY!,
+  from: "Acme <auth@acme.com>",
 });
-const { token } = await radon.createSession({ userId: user.id });
 
-// later: authenticate a request
-const { user: current } = await radon.verifySession(token);
+export const auth = new Radon({
+  adapter: postgresAdapter(pool),
+  session: { secret: process.env.RADON_SECRET! },
+  appName: "Acme",
+  providers: {
+    emailCode:     { sender },
+    magicLink:     { sender, baseUrl: "https://acme.com/verify" },
+    emailPassword: { sender, resetUrl: "https://acme.com/reset" },
+    // google:     { clientId, clientSecret, redirectUri },  // see below
+  },
+});
+
+// Create tables once (SQL adapters); safe to call on boot.
+await auth.init();
+```
+
+### 4. Mount the auth routes
+
+Pick your framework — each is a couple of lines. The integration exposes every
+flow under one mount point (routes listed [below](#http-routes)).
+
+<details open><summary><b>Next.js (App Router)</b></summary>
+
+```ts
+// app/api/auth/[...radon]/route.ts
+import { radonNextHandler } from "radon/integrations/next";
+import { auth } from "@/lib/auth";
+
+const handler = radonNextHandler(auth, { basePath: "/api/auth" });
+export const GET = handler;
+export const POST = handler;
+```
+
+Protect a route / read the user:
+
+```ts
+import { getUserFromRequest } from "radon/integrations/next";
+import { auth } from "@/lib/auth";
+
+export async function GET(req: Request) {
+  const user = await getUserFromRequest(auth, req);
+  if (!user) return new Response("Unauthorized", { status: 401 });
+  return Response.json({ user });
+}
+```
+</details>
+
+<details><summary><b>Express</b></summary>
+
+```ts
+import express from "express";
+import { radonExpress, requireAuth } from "radon/integrations/express";
+import { auth } from "./lib/auth";
+
+const app = express();
+app.use(express.json());
+app.use("/api/auth", radonExpress(auth));
+
+app.get("/me", requireAuth(auth), (req, res) => res.json(req.radonUser));
+```
+</details>
+
+<details><summary><b>Fastify</b></summary>
+
+```ts
+import Fastify from "fastify";
+import { radonFastify, requireAuth } from "radon/integrations/fastify";
+import { auth } from "./lib/auth";
+
+const app = Fastify();
+await app.register(radonFastify(auth), { prefix: "/api/auth" });
+
+app.get("/me", { preHandler: requireAuth(auth) }, (req) => req.radonUser);
+```
+</details>
+
+<details><summary><b>Hono</b></summary>
+
+```ts
+import { Hono } from "hono";
+import { radonHono, requireAuth } from "radon/integrations/hono";
+import { auth } from "./lib/auth";
+
+const app = new Hono();
+app.all("/api/auth/*", radonHono(auth, { basePath: "/api/auth" }));
+
+app.get("/me", requireAuth(auth), (c) => c.json(c.get("radonUser")));
+```
+</details>
+
+### 5. Call it from your frontend
+
+```ts
+// Email one-time code
+await fetch("/api/auth/email-code/send", {
+  method: "POST", headers: { "content-type": "application/json" },
+  body: JSON.stringify({ email }),
+});
+// …user enters the 6-digit code…
+await fetch("/api/auth/email-code/verify", {
+  method: "POST", headers: { "content-type": "application/json" },
+  body: JSON.stringify({ email, code }),
+}); // → sets an HttpOnly session cookie
+```
+
+That's it — you have working auth. 🎉
+
+---
+
+## HTTP routes
+
+All relative to your mount point (e.g. `/api/auth`). Successful sign-ins set an
+HttpOnly, SameSite=Lax session cookie (`radon_session`).
+
+| Method & path | Body / query | Effect |
+| --- | --- | --- |
+| `POST /email-code/send` | `{ email }` | Emails a 6-digit code |
+| `POST /email-code/verify` | `{ email, code }` | Signs in → session cookie |
+| `POST /magic-link/send` | `{ email }` | Emails a sign-in link |
+| `GET  /magic-link/verify` | `?token=…` | Signs in → cookie, redirects |
+| `POST /password/signup` | `{ email, password }` | Creates account → cookie |
+| `POST /password/login` | `{ email, password }` | Signs in → cookie |
+| `POST /password/request-reset` | `{ email }` | Emails a reset link (always 200) |
+| `POST /password/reset` | `{ token, newPassword }` | Sets a new password |
+| `GET  /google/start` | `?state=…` | Redirects to Google |
+| `GET  /google/callback` | `?code=…` | Signs in → cookie, redirects |
+| `POST /logout` | — | Clears the session cookie |
+| `GET  /session` | — | `{ user }` or `401` |
+
+Errors come back as `{ error: "<code>", message }` with a sensible status
+(`401` invalid credentials/codes, `429` rate-limited, `409` email exists, …).
+
+---
+
+## Using the SDK directly
+
+You don't have to use the HTTP layer — every provider is callable in code.
+
+```ts
+// Email code
+await auth.emailCode.sendCode({ email });
+const { user } = await auth.emailCode.verify({ email, code });
+
+// Magic link
+const { url } = await auth.magicLink.sendLink({ email });   // emailed for you
+const { user } = await auth.magicLink.verify(tokenFromUrl);
+
+// Password + reset
+await auth.emailPassword.signup({ email, password });
+const { user } = await auth.emailPassword.login({ email, password });
+await auth.emailPassword.requestReset({ email });            // emails a link
+await auth.emailPassword.setPassword({ token, newPassword });
+
+// Google OAuth
+const url = auth.google.getAuthUrl({ state });              // redirect the user here
+const { user } = await auth.google.handleCallback(code);    // on the callback
+
+// Sessions (stateless JWT)
+const { token, expiresAt } = auth.createSessionToken(user.id, { claims: { role: "admin" } });
+const claims = auth.verifyToken(token);                     // throws if invalid/expired
+const current = await auth.getSessionUser(token);           // verify + load user
+```
+
+Verify a token anywhere without an SDK instance — same secret:
+
+```ts
+import { verifyToken } from "radon";
+const claims = verifyToken(req.cookies.radon_session, process.env.RADON_SECRET!);
 ```
 
 ---
 
-## Engine API
-
-| Method | Purpose |
-| --- | --- |
-| `issueCode({ identifier, purpose?, metadata? })` | Generate a code, enforce the rate limit, retire prior codes. Returns the plaintext `code` **once**. |
-| `verifyCode({ identifier, code, purpose? })` | Verify + consume (single-use). Throws typed errors on expiry / wrong / locked. |
-| `resolveUser({ email?, emailVerified?, provider, providerAccountId, … })` | Find-or-create-or-merge a user. The merge-by-email pattern. |
-| `getUser(id)` | Fetch a user or throw `UserNotFoundError`. |
-| `createSession({ userId, ttlMs?, metadata? })` | Open a session. Returns the plaintext `token` **once**. |
-| `verifySession(token)` | Validate a token → `{ session, user }`. Deletes expired/orphaned sessions lazily. |
-| `revokeSession(token)` / `revokeUserSessions(userId)` | Log out one / all sessions. |
-| `cleanup()` | Delete expired codes and sessions. Run periodically. |
-| `init()` / `close()` | Delegate to the adapter's optional lifecycle hooks. |
-
-### Configuration (all optional except `adapter`)
+## Configuration
 
 ```ts
-createRadon({
-  adapter,                       // required
-  code: {
-    length: 6,                   // default 6
-    charset: "numeric",          // "numeric" | "alphanumeric" | "alphabetic"
-    alphabet: undefined,         // explicit alphabet overrides charset
-    ttlMs: 10 * 60 * 1000,       // default 10 minutes
-    maxAttempts: 5,              // wrong guesses before lockout
-  },
-  rateLimit: {
-    maxPerWindow: 3,             // default 3 issuances…
-    windowMs: 10 * 60 * 1000,    // …per identifier per 10 minutes
-  },
+new Radon({
+  adapter,                          // required — from radon/adapters/*
   session: {
-    ttlMs: 30 * 24 * 60 * 60 * 1000, // default 30 days
-    tokenBytes: 32,              // token entropy
+    secret: process.env.RADON_SECRET!,  // required
+    expiresInSec: 7 * 24 * 60 * 60,     // default 7 days
+    issuer, audience,                    // optional JWT claims
   },
-  hasher,                        // override SHA-256 if desired
-  now: () => new Date(),         // injectable clock (testing)
+  appName: "Acme",                  // shown in default email copy
+  providers: { /* see below */ },
+  code: { length: 6, ttlMs: 600_000, maxAttempts: 5 },  // one-time-code engine
+  rateLimit: { maxPerWindow: 3, windowMs: 600_000 },    // 3 sends / 10 min / email
 });
 ```
 
-### Typed errors
-
-All extend `RadonError` and carry a stable `.code`:
-`RateLimitError` (`.retryAfterMs`), `CodeNotFoundError`, `CodeExpiredError`,
-`CodeInvalidError` (`.attemptsRemaining`), `MaxAttemptsError`,
-`SessionNotFoundError`, `SessionExpiredError`, `UserNotFoundError`,
-`InvalidConfigError`.
-
----
-
-## The adapter contract
-
-Any storage backend implements `RadonAdapter`. The design in three rules:
-
-1. **Adapters are dumb persistence.** All security logic (generation, hashing,
-   constant-time compare, expiry, rate-limit decisions) lives in the engine.
-   Adapters store and fetch opaque records — they never see plaintext codes or
-   tokens, and never generate randomness.
-2. **The contract exposes behavior, not layout.** A document store may embed
-   data; a relational store may use a join table. The engine can't tell.
-3. **No cross-entity transactions are required.** The engine orders writes so
-   each is safe alone — which is why REST backends (Firestore, Supabase) can
-   implement it without native transactions.
+**Providers** (include only the ones you want):
 
 ```ts
-interface RadonAdapter {
-  init?(): Promise<void>;
-  close?(): Promise<void>;
-
-  // Users
-  findUserById(id): Promise<RadonUser | null>;
-  findUserByEmail(email): Promise<RadonUser | null>;
-  findUserByProvider(provider, providerAccountId): Promise<RadonUser | null>;
-  createUser(data): Promise<RadonUser>;
-  updateUser(id, patch): Promise<RadonUser>;
-
-  // Identities (account linking → powers merge-by-email)
-  linkIdentity(data): Promise<RadonIdentity>;
-  listIdentities(userId): Promise<RadonIdentity[]>;
-
-  // One-time codes
-  createOneTimeCode(data): Promise<RadonOneTimeCode>;
-  findActiveOneTimeCode(identifier, purpose): Promise<RadonOneTimeCode | null>;
-  updateOneTimeCode(id, patch): Promise<RadonOneTimeCode | null>;
-  invalidateOneTimeCodes(identifier, purpose): Promise<void>;
-  countOneTimeCodes(identifier, purpose, since): Promise<number>;
-  deleteExpiredOneTimeCodes(now): Promise<number>;
-
-  // Sessions
-  createSession(data): Promise<RadonSession>;
-  findSessionByTokenHash(tokenHash): Promise<RadonSession | null>;
-  deleteSession(tokenHash): Promise<void>;
-  deleteUserSessions(userId): Promise<void>;
-  deleteExpiredSessions(now): Promise<number>;
+providers: {
+  emailCode:     { sender, template?, from? },
+  magicLink:     { sender, baseUrl, ttlMs?, template?, from? },
+  emailPassword: { sender, resetUrl, hasher?, minLength?, resetTemplate?, from? },
+  google:        { clientId?, clientSecret?, redirectUri?, scopes?, fetch? },
 }
 ```
 
-**Contract notes for implementers**
+Google credentials fall back to the `RADON_GOOGLE_CLIENT_ID`,
+`RADON_GOOGLE_CLIENT_SECRET`, and `RADON_GOOGLE_REDIRECT_URI` environment
+variables, so you can omit them from code entirely.
 
-- `createOneTimeCode` receives an engine-stamped `createdAt`. **Persist it
-  verbatim** — do not substitute `NOW()`. Rate limiting compares it against a
-  window boundary computed from the engine's single clock, so a database clock
-  must not enter the picture.
-- `findActiveOneTimeCode` returns the most recent **unconsumed** code, **even if
-  expired** — the engine decides expiry so it can raise a distinct
-  `CodeExpiredError`. Do not filter by expiry.
-- Every `id` is an opaque string. Adapters may use any id strategy; the bundled
-  adapters generate UUIDs so behavior is identical across databases.
-- Return `null` / `[]` / `0` for "not found" — never throw for absence. Throw
-  only on real I/O errors.
+### Custom email templates
 
-### Why identities?
-
-`resolveUser` implements **merge-by-email**:
-
-1. Match by `(provider, providerAccountId)` → return that user.
-2. Else, if a **verified** email matches an existing user → link this new
-   identity onto them (the merge) and promote `emailVerified`.
-3. Else → create a new user + identity.
-
-So one user can own many provider identities (Google, GitHub, email code, …),
-and signing in with a new provider that shares a verified email unifies them
-instead of creating a duplicate.
+```ts
+emailCode: {
+  sender,
+  template: ({ code, expiresInMinutes, appName }) => ({
+    subject: `${code} is your ${appName} code`,
+    html: `<h1>${code}</h1><p>Expires in ${expiresInMinutes} min.</p>`,
+    text: `Your code: ${code}`,
+  }),
+}
+```
 
 ---
 
-## Adapters
+## Email senders
 
-Every adapter takes an **already-instantiated client** — Radon never opens
-connections or manages credentials itself.
-
-### In-memory (`radon/adapters/memory`)
-
-Reference implementation and test backend. Not for production.
+Each is a separate import so you only pull in what you use.
 
 ```ts
-import { MemoryAdapter } from "radon/adapters/memory";
-const radon = createRadon({ adapter: new MemoryAdapter() });
+import { resendSender }   from "radon/senders/resend";    // default
+import { sendgridSender } from "radon/senders/sendgrid";
+import { postmarkSender } from "radon/senders/postmark";
+import { sesSender }      from "radon/senders/ses";        // needs @aws-sdk/client-sesv2
+
+resendSender({ apiKey, from: "Acme <auth@acme.com>" });
+sendgridSender({ apiKey, from: "auth@acme.com" });
+postmarkSender({ serverToken, from: "auth@acme.com" });
+sesSender({ region: "us-east-1", from: "auth@acme.com" });
 ```
 
-### PostgreSQL (`radon/adapters/postgres`)
+**Failover across providers:**
 
 ```ts
-import { PostgresAdapter } from "radon/adapters/postgres";
-import { Pool } from "pg";
-const adapter = new PostgresAdapter(new Pool({ connectionString: DB_URL }), {
-  tablePrefix: "radon_", // optional
+import { multiSender } from "radon";
+const sender = multiSender(
+  [resendSender({ apiKey }), sendgridSender({ apiKey: sg })],
+  { onError: (e, i) => console.warn(`sender ${i} failed`, e) },
+);
+```
+
+Writing your own is one method:
+
+```ts
+import type { EmailSender } from "radon";
+const mySender: EmailSender = {
+  async send({ to, subject, html, text }) {
+    await myTransport(to, subject, html ?? text);
+    return { provider: "custom" };
+  },
+};
+```
+
+---
+
+## Database adapters
+
+Every adapter takes an already-instantiated client. SQL adapters create their
+tables via `auth.init()`; Prisma/Supabase/Firebase use schemas you define (see
+each adapter's docs in source, or the adapter reference).
+
+```ts
+import { mongoAdapter }    from "radon/adapters/mongo";       // Mongoose Connection
+import { postgresAdapter } from "radon/adapters/postgres";    // pg Pool
+import { mysqlAdapter }    from "radon/adapters/mysql";       // mysql2 Pool
+import { sqliteAdapter }   from "radon/adapters/sqlite";      // better-sqlite3 Database
+import { prismaAdapter }   from "radon/adapters/prisma";      // PrismaClient
+import { supabaseAdapter } from "radon/adapters/supabase";    // SupabaseClient (service role)
+import { firebaseAdapter } from "radon/adapters/firebase";    // Firestore
+```
+
+---
+
+## Google OAuth setup
+
+1. In Google Cloud Console → **APIs & Services → Credentials**, create an OAuth
+   2.0 Client ID (Web application).
+2. Add your callback to **Authorized redirect URIs**, e.g.
+   `https://acme.com/api/auth/google/callback`.
+3. Set `RADON_GOOGLE_CLIENT_ID`, `RADON_GOOGLE_CLIENT_SECRET`, and
+   `RADON_GOOGLE_REDIRECT_URI` (or pass them in `providers.google`).
+4. Send users to `GET /api/auth/google/start`. Radon handles the exchange, fetches
+   the profile, and merges by verified email into a single user.
+
+---
+
+## How it fits together
+
+```
+        ┌─────────────────────────────────────────────┐
+        │  Radon (SDK)  — the public API                │
+        │   providers · senders · JWT sessions          │
+        └───────────────┬─────────────────┬─────────────┘
+      integrations/*     │                 │   senders/*
+   (next·express·        │                 │  (resend·sendgrid·
+    fastify·hono)        │                 │   postmark·ses)
+                 ┌───────▼─────────┐       ▼
+                 │   RadonEngine    │   EmailSender
+                 │  codes·sessions· │
+                 │  merge-by-email  │
+                 └───────┬─────────┘
+                 adapters/* (mongo·postgres·mysql·prisma·
+                            supabase·firebase·sqlite)
+```
+
+The low-level `RadonEngine` and every provider class are exported too, if you
+want to compose things yourself.
+
+---
+
+# Radon Pro
+
+Pro unlocks **50 OAuth providers**, **phone/SMS OTP**, **passkeys/WebAuthn**,
+**2FA/TOTP**, and **six more framework integrations**. Pro code lives under
+`radon/pro/*` so free-tier apps never bundle it.
+
+## Licensing
+
+Pro features require a license key. Set it in config and call `await auth.init()`
+— Radon verifies the key **once** against the license service and caches the
+result for the process lifetime (never per request).
+
+```ts
+import { Radon } from "radon";
+
+const auth = new Radon({
+  adapter,
+  session: { secret: process.env.RADON_SECRET! },
+  licenseKey: process.env.RADON_LICENSE_KEY,   // or falls back to that env var
+  license: { appUrl: "https://yourapp.com" },  // used for the anti-sharing domain lock
+  providers: {
+    oauth: {
+      github: { preset: "github", clientId, clientSecret, redirectUri },
+    },
+    phoneOtp: { sender: twilioSender({ accountSid, authToken, from }) },
+    totp: {},
+    webauthn: { rpID: "yourapp.com", origin: "https://yourapp.com" },
+  },
 });
-await adapter.init(); // creates tables if absent
+
+await auth.init();   // ← verifies the license; throws if missing/invalid
 ```
 
-### MySQL (`radon/adapters/mysql`)
+- Configure a pro provider **without** a valid key → `auth.init()` throws
+  `LicenseRequiredError` with a link to buy one, and pro getters throw until a
+  license is confirmed.
+- **Keys are domain-locked**: the first deployment to activate a key binds it
+  (via a hashed `instanceId` derived from `appUrl`). A leaked key is useless on
+  another domain. Keys are short and readable: `RDN-XXXX-XXXX-XXXX`.
+- The verify service is a tiny, self-hostable Express app — see
+  [`license-service/`](./license-service). It's the only always-on
+  infrastructure in the whole product.
+
+## OAuth — 50 providers, one engine
+
+Every provider runs on one generic OAuth2/OIDC engine; each is a one-liner.
 
 ```ts
-import { MysqlAdapter } from "radon/adapters/mysql";
-import { createPool } from "mysql2/promise";
-const adapter = new MysqlAdapter(createPool({ uri: DB_URL }));
-await adapter.init();
-```
-
-### SQLite (`radon/adapters/sqlite`)
-
-```ts
-import { SqliteAdapter } from "radon/adapters/sqlite";
-import Database from "better-sqlite3";
-const adapter = new SqliteAdapter(new Database("auth.db"));
-await adapter.init();
-```
-
-`init()` on the SQL adapters creates four tables (`radon_users`,
-`radon_identities`, `radon_codes`, `radon_sessions`; prefix configurable) with
-appropriate indexes.
-
-### MongoDB (`radon/adapters/mongo`)
-
-```ts
-import { MongoAdapter } from "radon/adapters/mongo";
-import mongoose from "mongoose";
-const conn = await mongoose.createConnection(MONGO_URL).asPromise();
-const adapter = new MongoAdapter(conn, { collectionPrefix: "radon_" });
-await adapter.init(); // builds indexes (recommended)
-```
-
-### Supabase (`radon/adapters/supabase`)
-
-Use a **service-role** client on the server so row-level security doesn't block
-these operations. There is no `init()` (PostgREST can't run DDL) — create the
-tables with the SQL below or a migration.
-
-```ts
-import { SupabaseAdapter } from "radon/adapters/supabase";
-import { createClient } from "@supabase/supabase-js";
-const client = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-const adapter = new SupabaseAdapter(client);
-```
-
-<details><summary>Required SQL</summary>
-
-```sql
-create table radon_users (
-  id text primary key,
-  email text,
-  email_verified boolean not null default false,
-  metadata jsonb not null default '{}'::jsonb,
-  created_at timestamptz not null,
-  updated_at timestamptz not null
-);
-create unique index radon_users_email_idx on radon_users (lower(email)) where email is not null;
-
-create table radon_identities (
-  id text primary key,
-  user_id text not null,
-  provider text not null,
-  provider_account_id text not null,
-  metadata jsonb not null default '{}'::jsonb,
-  created_at timestamptz not null
-);
-create unique index radon_identities_provider_idx on radon_identities (provider, provider_account_id);
-create index radon_identities_user_idx on radon_identities (user_id);
-
-create table radon_codes (
-  id text primary key,
-  identifier text not null,
-  code_hash text not null,
-  purpose text not null,
-  expires_at timestamptz not null,
-  attempts integer not null default 0,
-  consumed_at timestamptz,
-  metadata jsonb not null default '{}'::jsonb,
-  created_at timestamptz not null
-);
-create index radon_codes_lookup_idx on radon_codes (identifier, purpose, consumed_at, created_at desc);
-
-create table radon_sessions (
-  id text primary key,
-  user_id text not null,
-  token_hash text not null unique,
-  expires_at timestamptz not null,
-  metadata jsonb not null default '{}'::jsonb,
-  created_at timestamptz not null
-);
-create index radon_sessions_user_idx on radon_sessions (user_id);
-```
-</details>
-
-### Prisma (`radon/adapters/prisma`)
-
-Works with **any** datasource your Prisma schema targets. Pass your generated
-client; Prisma owns the schema, so there's no `init()` — run `prisma migrate`.
-
-```ts
-import { PrismaAdapter } from "radon/adapters/prisma";
-import { PrismaClient } from "@prisma/client";
-const adapter = new PrismaAdapter(new PrismaClient());
-```
-
-<details><summary>Required models (schema.prisma)</summary>
-
-```prisma
-model RadonUser {
-  id            String   @id
-  email         String?  @unique
-  emailVerified Boolean  @default(false)
-  metadata      Json
-  createdAt     DateTime
-  updatedAt     DateTime
+providers: {
+  oauth: {
+    github:    { preset: "github",    clientId, clientSecret, redirectUri },
+    discord:   { preset: "discord",   clientId, clientSecret, redirectUri },
+    microsoft: { preset: "microsoft", clientId, clientSecret, redirectUri },
+  },
 }
 
-model RadonIdentity {
-  id                String   @id
-  userId            String
-  provider          String
-  providerAccountId String
-  metadata          Json
-  createdAt         DateTime
-  @@unique([provider, providerAccountId])
-  @@index([userId])
-}
-
-model RadonOneTimeCode {
-  id         String    @id
-  identifier String
-  codeHash   String
-  purpose    String
-  expiresAt  DateTime
-  attempts   Int       @default(0)
-  consumedAt DateTime?
-  metadata   Json
-  createdAt  DateTime
-  @@index([identifier, purpose, consumedAt, createdAt])
-}
-
-model RadonSession {
-  id        String   @id
-  userId    String
-  tokenHash String   @unique
-  expiresAt DateTime
-  metadata  Json
-  createdAt DateTime
-  @@index([userId])
-}
+// then, after init():
+const url = auth.oauth("github").getAuthUrl({ state }).url;   // redirect the user here
+const { user } = await auth.oauth("github").handleCallback({ code });
 ```
-</details>
 
-### Firebase / Firestore (`radon/adapters/firebase`)
+**Built-in presets (50):** github, gitlab, bitbucket, discord, facebook,
+twitter, linkedin, slack, spotify, twitch, reddit, tiktok, snapchat, dropbox,
+box, zoom, notion, figma, salesforce, hubspot, paypal, amazon, yahoo,
+epicgames, battlenet, roblox, patreon, strava, fitbit, coinbase, line, wechat,
+kakao, naver, vk, mailru, instagram, pinterest, dribbble, behance, zoho,
+digitalocean, microsoft, azuread, apple, wordpress, okta, auth0, shopify, steam.
 
-Pass a `Firestore` instance. Schemaless — no `init()`. The one-time-code and
-count queries use `where(...) + orderBy("createdAt")`, which Firestore may ask
-you to back with a composite index the first time (follow the link in the
-error).
+Some need per-instance params — use the builder presets:
 
 ```ts
-import { FirebaseAdapter } from "radon/adapters/firebase";
-import { initializeApp, cert } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
+import { microsoftPreset, shopifyPreset, oktaPreset, auth0Preset } from "radon/pro/oauth";
 
-initializeApp({ credential: cert(serviceAccount) });
-const adapter = new FirebaseAdapter(getFirestore());
+oauth: {
+  work:   { preset: microsoftPreset({ tenant: "your-tenant-id" }), clientId, clientSecret, redirectUri },
+  store:  { preset: shopifyPreset({ shop: "acme" }), clientId, clientSecret, redirectUri },
+  sso:    { preset: oktaPreset({ domain: "acme.okta.com" }), clientId, clientSecret, redirectUri },
+}
 ```
 
----
-
-## Entities
+**Any provider not in the 50** — pass your own preset (same shape the built-ins
+use). No forking required:
 
 ```ts
-RadonUser        { id, email, emailVerified, metadata, createdAt, updatedAt }
-RadonIdentity    { id, userId, provider, providerAccountId, metadata, createdAt }
-RadonOneTimeCode { id, identifier, codeHash, purpose, expiresAt, attempts, consumedAt, metadata, createdAt }
-RadonSession     { id, userId, tokenHash, expiresAt, metadata, createdAt }
+oauth: {
+  acme: {
+    preset: {
+      id: "acme", name: "Acme",
+      authorizationUrl: "https://acme.com/oauth/authorize",
+      tokenUrl: "https://acme.com/oauth/token",
+      userInfoUrl: "https://acme.com/api/me",
+      defaultScopes: ["email"],
+      // optional: pkce, tokenAuthStyle, mapProfile(raw) => { id, email, ... }
+    },
+    clientId, clientSecret, redirectUri,
+  },
+}
 ```
+
+Credentials also fall back to `RADON_<PROVIDER>_CLIENT_ID` / `_CLIENT_SECRET` /
+`_REDIRECT_URI` env vars.
+
+## Phone / SMS OTP
+
+Same shape as email codes, over SMS. Twilio is the default transport (pluggable
+like email senders).
+
+```ts
+import { twilioSender } from "radon/pro/sms";
+
+providers: { phoneOtp: { sender: twilioSender({ accountSid, authToken, from: "+14155550123" }) } }
+
+await auth.phoneOtp.sendCode({ phone: "+14155550123" });
+const { user } = await auth.phoneOtp.verify({ phone: "+14155550123", code });
+```
+
+## 2FA / TOTP
+
+Google-Authenticator-compatible second factor, layered on **any** primary
+method. Passes the RFC 6238 test vectors.
+
+```ts
+providers: { totp: { issuer: "Acme" } }
+
+// enrollment
+const { secret, uri } = await auth.totp.beginEnrollment(userId);  // render `uri` as a QR
+const { recoveryCodes } = await auth.totp.confirmEnrollment(userId, codeFromApp); // show once
+
+// at login, after the primary factor:
+const ok = await auth.totp.verify(userId, codeFromApp);
+// or: await auth.totp.verifyRecoveryCode(userId, recoveryCode)
+```
+
+## Passkeys / WebAuthn
+
+Registration and authentication ceremonies, verified server-side with the
+audited `@simplewebauthn/server` (install it to use passkeys).
+
+> **Client-side required.** WebAuthn needs browser APIs Radon can't call from
+> the server. Radon produces the challenge options and verifies the responses;
+> **your frontend** must call `navigator.credentials.create()` / `.get()` (or
+> `@simplewebauthn/browser`) and POST the results back. Persist the `challenge`
+> returned by each `start*` call and pass it to the matching `finish*` call.
+
+```ts
+providers: { webauthn: { rpID: "acme.com", origin: "https://acme.com" } }
+
+// register
+const { options, challenge } = await auth.webauthn.startRegistration(userId);
+// → browser: startRegistration(options) → POST result back:
+await auth.webauthn.finishRegistration({ userId, response, expectedChallenge: challenge });
+
+// authenticate
+const { options, challenge } = await auth.webauthn.startAuthentication(userId);
+// → browser: startAuthentication(options) → POST result back:
+const { user } = await auth.webauthn.finishAuthentication({ userId, response, expectedChallenge: challenge });
+```
+
+## Pro framework integrations
+
+Completing the set of ten. Same mount-and-go pattern as the free four.
+
+```ts
+import { radonNestHandler, createRadonAuthGuard } from "radon/pro/integrations/nestjs";
+import { radonKoa }       from "radon/pro/integrations/koa";
+import { radonSvelteKit } from "radon/pro/integrations/sveltekit";
+import { radonNuxt }      from "radon/pro/integrations/nuxt";
+import { radonRemix }     from "radon/pro/integrations/remix";
+import { radonAstro }     from "radon/pro/integrations/astro";
+```
+
+Each mounts on a catch-all route (`/api/auth/*`) and exposes the same routes as
+the free integrations, plus a `requireAuth`/guard for your own routes. See each
+module's doc comment for the exact route-file placement.
 
 ## License
 
