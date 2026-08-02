@@ -62,5 +62,6 @@ export function resolveConfig(config: RadonConfig): ResolvedConfig {
     session,
     hasher: config.hasher ?? sha256Hasher,
     now: config.now ?? (() => new Date()),
+    onEvent: config.onEvent,
   };
 }

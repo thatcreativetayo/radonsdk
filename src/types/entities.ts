@@ -74,3 +74,101 @@ export interface RadonSession {
   metadata: Metadata;
   createdAt: Date;
 }
+
+// ─── Pro entities (multi-device sessions, refresh, API keys, orgs) ──────────
+
+/**
+ * Device/context metadata captured for multi-device session tracking. All
+ * fields optional — the consuming app supplies what it can extract from the
+ * request (user-agent, IP, a friendly label).
+ */
+export interface DeviceInfo {
+  userAgent?: string;
+  ip?: string;
+  /** Human label, e.g. "Chrome on macOS". */
+  label?: string;
+  [key: string]: unknown;
+}
+
+/**
+ * A refresh-token record. `tokenHash` is a hash of the opaque refresh token.
+ * `encryptedToken` optionally holds the AES-256-GCM ciphertext of the token so
+ * it can be surfaced again (rarely needed); normally only the hash is used for
+ * lookup. Rotation replaces the record and links via `rotatedFrom`.
+ */
+export interface RadonRefreshToken {
+  id: string;
+  userId: string;
+  tokenHash: string;
+  /** Session/family id so rotation can revoke a whole lineage on reuse. */
+  familyId: string;
+  expiresAt: Date;
+  /** Set when this token has been rotated/consumed (single-use). */
+  usedAt: Date | null;
+  /** Set when explicitly revoked. */
+  revokedAt: Date | null;
+  device: DeviceInfo;
+  metadata: Metadata;
+  createdAt: Date;
+}
+
+/**
+ * An API key record for service-to-service / CLI auth. `keyHash` is a hash of
+ * the secret portion; the plaintext is returned once at creation. Tied to a
+ * user and/or an org.
+ */
+export interface RadonApiKey {
+  id: string;
+  /** Owning user, if any. */
+  userId: string | null;
+  /** Owning org, if any. */
+  orgId: string | null;
+  /** Short public prefix shown in dashboards, e.g. "rk_live_ab12". */
+  prefix: string;
+  keyHash: string;
+  name: string;
+  scopes: string[];
+  expiresAt: Date | null;
+  lastUsedAt: Date | null;
+  revokedAt: Date | null;
+  metadata: Metadata;
+  createdAt: Date;
+}
+
+/** An organization / workspace / team. */
+export interface RadonOrg {
+  id: string;
+  name: string;
+  /** URL-friendly unique identifier. */
+  slug: string;
+  metadata: Metadata;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export type OrgRole = "owner" | "admin" | "member";
+
+/** A user's membership in an org. */
+export interface RadonOrgMembership {
+  id: string;
+  orgId: string;
+  userId: string;
+  role: OrgRole;
+  metadata: Metadata;
+  createdAt: Date;
+}
+
+/** A pending invitation to join an org. */
+export interface RadonOrgInvite {
+  id: string;
+  orgId: string;
+  email: string;
+  role: OrgRole;
+  /** Hash of the invite token; the plaintext is emailed to the invitee. */
+  tokenHash: string;
+  invitedByUserId: string | null;
+  expiresAt: Date;
+  acceptedAt: Date | null;
+  metadata: Metadata;
+  createdAt: Date;
+}

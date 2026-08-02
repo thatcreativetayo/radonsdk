@@ -1,4 +1,5 @@
 import { RadonEngine } from "../engine/radon.js";
+import { getEncryptor } from "../engine/encryption.js";
 import { LicenseRequiredError, ProviderNotConfiguredError } from "../errors.js";
 import { EmailCodeProvider } from "../providers/email-code.js";
 import { EmailPasswordProvider, sanitize } from "../providers/email-password.js";
@@ -12,6 +13,17 @@ import { getPreset } from "../pro/oauth/presets.js";
 import { PhoneOtpProvider } from "../pro/sms/phone-otp.js";
 import { TotpProvider } from "../pro/totp/provider.js";
 import { WebAuthnProvider } from "../pro/webauthn/provider.js";
+import { RefreshTokenProvider } from "../pro/refresh.js";
+import { SessionProvider } from "../pro/sessions.js";
+import { ApiKeyProvider } from "../pro/api-keys.js";
+import { OrgProvider } from "../pro/orgs.js";
+import { AccountProvider } from "../pro/account.js";
+import {
+  EventBus,
+  type RadonEventHandler,
+  type RadonEventName,
+  type Unsubscribe,
+} from "../pro/events.js";
 import type { RadonAdapter } from "../types/adapter.js";
 import type { RadonUser } from "../types/entities.js";
 import type { RadonSdkConfig } from "./config.js";
@@ -24,9 +36,9 @@ import type { RadonSdkConfig } from "./config.js";
  * stateless JWT sessions. Configure the providers you want; the rest stay off.
  *
  * @example
- * import { Radon } from "radon";
- * import { mongoAdapter } from "radon/adapters/mongo";
- * import { resendSender } from "radon/senders/resend";
+ * import { Radon } from "radonauth";
+ * import { mongoAdapter } from "radonauth/adapters/mongo";
+ * import { resendSender } from "radonauth/senders/resend";
  *
  * const auth = new Radon({
  *   adapter: mongoAdapter(connection),
@@ -55,6 +67,14 @@ export class Radon {
   private readonly _phoneOtp?: PhoneOtpProvider;
   private readonly _totp?: TotpProvider;
   private readonly _webauthn?: WebAuthnProvider;
+  private readonly _refresh?: RefreshTokenProvider;
+  private readonly _sessions?: SessionProvider;
+  private readonly _apiKeys?: ApiKeyProvider;
+  private readonly _orgs?: OrgProvider;
+  private readonly _account?: AccountProvider;
+
+  /** Event bus — subscribe via `auth.on(...)`. Emission is always active. */
+  readonly events: EventBus;
 
   private readonly _licenseClient?: LicenseClient;
   /** True once a pro provider is configured (a license is then required). */
@@ -63,12 +83,25 @@ export class Radon {
   private _licensed = false;
 
   constructor(config: RadonSdkConfig) {
+    // Event bus first, so the engine can forward lifecycle events into it.
+    this.events = new EventBus({
+      onError: config.onEventError
+        ? (err, event) => config.onEventError!(err, event)
+        : undefined,
+    });
+
     this.engine = new RadonEngine({
       adapter: config.adapter,
       code: config.code,
       rateLimit: config.rateLimit,
       hasher: config.hasher,
       now: config.now,
+      onEvent: (e) => {
+        // Bridge low-level engine events to the SDK event bus (fire-and-forget).
+        if (e.type === "user.created") {
+          void this.hydrateAndEmitUserCreated(e.userId);
+        }
+      },
     });
 
     this.sessions = new SessionManager({
@@ -157,14 +190,7 @@ export class Radon {
         template: p.phoneOtp.template,
       });
     }
-    if (p.totp) {
-      this._totp = new TotpProvider({
-        engine: this.engine,
-        issuer: p.totp.issuer ?? config.appName ?? "Radon",
-        totp: p.totp.totp,
-        window: p.totp.window,
-      });
-    }
+    // (TOTP is constructed below with the resolved encryptor.)
     if (p.webauthn) {
       this._webauthn = new WebAuthnProvider({
         engine: this.engine,
@@ -175,12 +201,69 @@ export class Radon {
       });
     }
 
+    const encryptor = getEncryptor(config.encryptionKey);
+
+    if (p.refresh) {
+      this._refresh = new RefreshTokenProvider({
+        engine: this.engine,
+        sessions: this.sessions,
+        accessTtlSec: p.refresh.accessTtlSec,
+        refreshTtlMs: p.refresh.refreshTtlMs,
+        refreshTokenBytes: p.refresh.refreshTokenBytes,
+        events: this.events,
+      });
+    }
+    if (p.sessions) {
+      this._sessions = new SessionProvider({
+        engine: this.engine,
+        sessions: this.sessions,
+        events: this.events,
+      });
+    }
+    if (p.apiKeys) {
+      this._apiKeys = new ApiKeyProvider({
+        engine: this.engine,
+        keyPrefix: p.apiKeys.keyPrefix,
+        secretBytes: p.apiKeys.secretBytes,
+        events: this.events,
+      });
+    }
+    if (p.orgs) {
+      this._orgs = new OrgProvider({
+        engine: this.engine,
+        sender: p.orgs.sender,
+        inviteUrl: p.orgs.inviteUrl,
+        signingSecret,
+        appName: config.appName,
+        from: p.orgs.from,
+        events: this.events,
+      });
+    }
+    if (p.account) {
+      this._account = new AccountProvider({ engine: this.engine, events: this.events });
+    }
+    // Rebuild TOTP with the resolved encryptor (secrets must be encrypted at rest).
+    if (p.totp) {
+      this._totp = new TotpProvider({
+        engine: this.engine,
+        issuer: p.totp.issuer ?? config.appName ?? "Radon",
+        totp: p.totp.totp,
+        window: p.totp.window,
+        encryptor,
+      });
+    }
+
     // A license is required when any pro provider is configured.
     this._proConfigured =
       (p.oauth != null && Object.keys(p.oauth).length > 0) ||
       p.phoneOtp != null ||
       p.totp != null ||
-      p.webauthn != null;
+      p.webauthn != null ||
+      p.refresh != null ||
+      p.sessions != null ||
+      p.apiKeys != null ||
+      p.orgs != null ||
+      p.account != null;
 
     const licenseKey =
       config.license?.key ?? config.licenseKey ?? process.env.RADON_LICENSE_KEY;
@@ -229,12 +312,27 @@ export class Radon {
     if (this._phoneOtp) return "phoneOtp";
     if (this._totp) return "totp";
     if (this._webauthn) return "webauthn";
+    if (this._refresh) return "refresh";
+    if (this._sessions) return "sessions";
+    if (this._apiKeys) return "apiKeys";
+    if (this._orgs) return "orgs";
+    if (this._account) return "account";
     return "pro";
   }
 
   /** Guard used by every pro getter. */
   private assertLicensed(feature: string): void {
     if (!this._licensed) throw new LicenseRequiredError(feature);
+  }
+
+  /** Load the freshly-created user and emit `user.created`. Fire-and-forget. */
+  private async hydrateAndEmitUserCreated(userId: string): Promise<void> {
+    try {
+      const user = await this.engine.adapter.findUserById(userId);
+      if (user) await this.events.emit("user.created", { user: sanitize(user) });
+    } catch {
+      /* never let event hydration break auth */
+    }
   }
 
   /** Run adapter teardown. */
@@ -302,6 +400,50 @@ export class Radon {
     this.assertLicensed("webauthn");
     if (!this._webauthn) throw new ProviderNotConfiguredError("webauthn");
     return this._webauthn;
+  }
+
+  /** The refresh-token provider (short access + long refresh, rotation). */
+  get refresh(): RefreshTokenProvider {
+    this.assertLicensed("refresh");
+    if (!this._refresh) throw new ProviderNotConfiguredError("refresh");
+    return this._refresh;
+  }
+
+  /** Multi-device sessions, guest sessions, and impersonation. */
+  get sessionsProvider(): SessionProvider {
+    this.assertLicensed("sessions");
+    if (!this._sessions) throw new ProviderNotConfiguredError("sessions");
+    return this._sessions;
+  }
+
+  /** The API-key provider (service-to-service / CLI). */
+  get apiKeys(): ApiKeyProvider {
+    this.assertLicensed("apiKeys");
+    if (!this._apiKeys) throw new ProviderNotConfiguredError("apiKeys");
+    return this._apiKeys;
+  }
+
+  /** The org / team provider. */
+  get orgs(): OrgProvider {
+    this.assertLicensed("orgs");
+    if (!this._orgs) throw new ProviderNotConfiguredError("orgs");
+    return this._orgs;
+  }
+
+  /** Account data export + deletion (GDPR). */
+  get account(): AccountProvider {
+    this.assertLicensed("account");
+    if (!this._account) throw new ProviderNotConfiguredError("account");
+    return this._account;
+  }
+
+  /**
+   * Subscribe to a Radon event (e.g. `"user.created"`, `"login"`,
+   * `"session.revoked"`). Returns an unsubscribe function. Requires a license.
+   */
+  on<E extends RadonEventName>(event: E, handler: RadonEventHandler<E>): Unsubscribe {
+    this.assertLicensed("events");
+    return this.events.on(event, handler);
   }
 
   // ─── Session convenience ────────────────────────────────────────────────

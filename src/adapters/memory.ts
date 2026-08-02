@@ -1,16 +1,29 @@
 import { randomUUID } from "node:crypto";
 import type {
+  CreateApiKeyData,
+  CreateInviteData,
+  CreateMembershipData,
   CreateOneTimeCodeData,
+  CreateOrgData,
+  CreateRefreshTokenData,
   CreateSessionData,
   CreateUserData,
   LinkIdentityData,
   RadonAdapter,
   UpdateOneTimeCodeData,
   UpdateUserData,
+  UserDataExport,
 } from "../types/adapter.js";
 import type {
+  Metadata,
+  OrgRole,
+  RadonApiKey,
   RadonIdentity,
   RadonOneTimeCode,
+  RadonOrg,
+  RadonOrgInvite,
+  RadonOrgMembership,
+  RadonRefreshToken,
   RadonSession,
   RadonUser,
 } from "../types/entities.js";
@@ -28,6 +41,11 @@ export class MemoryAdapter implements RadonAdapter {
   private identities = new Map<string, RadonIdentity>();
   private codes = new Map<string, RadonOneTimeCode>();
   private sessions = new Map<string, RadonSession>();
+  private refreshTokens = new Map<string, RadonRefreshToken>();
+  private apiKeys = new Map<string, RadonApiKey>();
+  private orgs = new Map<string, RadonOrg>();
+  private memberships = new Map<string, RadonOrgMembership>();
+  private invites = new Map<string, RadonOrgInvite>();
 
   /** Wipe all state. Handy between tests. */
   reset(): void {
@@ -35,6 +53,11 @@ export class MemoryAdapter implements RadonAdapter {
     this.identities.clear();
     this.codes.clear();
     this.sessions.clear();
+    this.refreshTokens.clear();
+    this.apiKeys.clear();
+    this.orgs.clear();
+    this.memberships.clear();
+    this.invites.clear();
   }
 
   // ─── Users ────────────────────────────────────────────────────────────
@@ -252,6 +275,322 @@ export class MemoryAdapter implements RadonAdapter {
       }
     }
     return deleted;
+  }
+
+  // ─── Multi-device sessions ────────────────────────────────────────────
+  async listUserSessions(userId: string): Promise<RadonSession[]> {
+    const out: RadonSession[] = [];
+    for (const s of this.sessions.values()) {
+      if (s.userId === userId) out.push(clone(s));
+    }
+    return out;
+  }
+
+  async deleteSessionById(sessionId: string): Promise<void> {
+    this.sessions.delete(sessionId);
+  }
+
+  // ─── Refresh tokens ────────────────────────────────────────────────────
+  async createRefreshToken(data: CreateRefreshTokenData): Promise<RadonRefreshToken> {
+    const token: RadonRefreshToken = {
+      id: randomUUID(),
+      userId: data.userId,
+      tokenHash: data.tokenHash,
+      familyId: data.familyId,
+      expiresAt: data.expiresAt,
+      usedAt: null,
+      revokedAt: null,
+      device: data.device ?? {},
+      metadata: data.metadata ?? {},
+      createdAt: new Date(),
+    };
+    this.refreshTokens.set(token.id, token);
+    return clone(token);
+  }
+
+  async findRefreshTokenByHash(tokenHash: string): Promise<RadonRefreshToken | null> {
+    for (const t of this.refreshTokens.values()) {
+      if (t.tokenHash === tokenHash) return clone(t);
+    }
+    return null;
+  }
+
+  async markRefreshTokenUsed(id: string, usedAt: Date): Promise<void> {
+    const t = this.refreshTokens.get(id);
+    if (t) t.usedAt = usedAt;
+  }
+
+  async revokeRefreshToken(id: string): Promise<void> {
+    const t = this.refreshTokens.get(id);
+    if (t) t.revokedAt = new Date();
+  }
+
+  async revokeRefreshTokenFamily(familyId: string): Promise<void> {
+    const now = new Date();
+    for (const t of this.refreshTokens.values()) {
+      if (t.familyId === familyId && !t.revokedAt) t.revokedAt = now;
+    }
+  }
+
+  async revokeUserRefreshTokens(userId: string): Promise<void> {
+    const now = new Date();
+    for (const t of this.refreshTokens.values()) {
+      if (t.userId === userId && !t.revokedAt) t.revokedAt = now;
+    }
+  }
+
+  async deleteExpiredRefreshTokens(now: Date): Promise<number> {
+    let deleted = 0;
+    for (const [id, t] of this.refreshTokens) {
+      if (t.expiresAt.getTime() < now.getTime()) {
+        this.refreshTokens.delete(id);
+        deleted++;
+      }
+    }
+    return deleted;
+  }
+
+  // ─── API keys ──────────────────────────────────────────────────────────
+  async createApiKey(data: CreateApiKeyData): Promise<RadonApiKey> {
+    const key: RadonApiKey = {
+      id: randomUUID(),
+      userId: data.userId,
+      orgId: data.orgId,
+      prefix: data.prefix,
+      keyHash: data.keyHash,
+      name: data.name,
+      scopes: data.scopes,
+      expiresAt: data.expiresAt,
+      lastUsedAt: null,
+      revokedAt: null,
+      metadata: data.metadata ?? {},
+      createdAt: new Date(),
+    };
+    this.apiKeys.set(key.id, key);
+    return clone(key);
+  }
+
+  async findApiKeyByHash(keyHash: string): Promise<RadonApiKey | null> {
+    for (const k of this.apiKeys.values()) {
+      if (k.keyHash === keyHash) return clone(k);
+    }
+    return null;
+  }
+
+  async listApiKeys(owner: { userId?: string; orgId?: string }): Promise<RadonApiKey[]> {
+    const out: RadonApiKey[] = [];
+    for (const k of this.apiKeys.values()) {
+      if (
+        (owner.userId != null && k.userId === owner.userId) ||
+        (owner.orgId != null && k.orgId === owner.orgId)
+      ) {
+        out.push(clone(k));
+      }
+    }
+    return out;
+  }
+
+  async touchApiKey(id: string, lastUsedAt: Date): Promise<void> {
+    const k = this.apiKeys.get(id);
+    if (k) k.lastUsedAt = lastUsedAt;
+  }
+
+  async revokeApiKey(id: string): Promise<void> {
+    const k = this.apiKeys.get(id);
+    if (k) k.revokedAt = new Date();
+  }
+
+  // ─── Orgs ──────────────────────────────────────────────────────────────
+  async createOrg(data: CreateOrgData): Promise<RadonOrg> {
+    const now = new Date();
+    const org: RadonOrg = {
+      id: randomUUID(),
+      name: data.name,
+      slug: data.slug,
+      metadata: data.metadata ?? {},
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.orgs.set(org.id, org);
+    return clone(org);
+  }
+
+  async findOrgById(id: string): Promise<RadonOrg | null> {
+    const org = this.orgs.get(id);
+    return org ? clone(org) : null;
+  }
+
+  async findOrgBySlug(slug: string): Promise<RadonOrg | null> {
+    for (const org of this.orgs.values()) {
+      if (org.slug === slug) return clone(org);
+    }
+    return null;
+  }
+
+  async updateOrg(
+    id: string,
+    patch: { name?: string; metadata?: Metadata },
+  ): Promise<RadonOrg> {
+    const org = this.orgs.get(id);
+    if (!org) throw new Error(`org ${id} not found`);
+    if (patch.name !== undefined) org.name = patch.name;
+    if (patch.metadata !== undefined) org.metadata = patch.metadata;
+    org.updatedAt = new Date();
+    return clone(org);
+  }
+
+  async deleteOrg(id: string): Promise<void> {
+    this.orgs.delete(id);
+    for (const [mid, m] of this.memberships) {
+      if (m.orgId === id) this.memberships.delete(mid);
+    }
+    for (const [iid, inv] of this.invites) {
+      if (inv.orgId === id) this.invites.delete(iid);
+    }
+  }
+
+  async addMember(data: CreateMembershipData): Promise<RadonOrgMembership> {
+    const existing = await this.findMembership(data.orgId, data.userId);
+    if (existing) return existing;
+    const m: RadonOrgMembership = {
+      id: randomUUID(),
+      orgId: data.orgId,
+      userId: data.userId,
+      role: data.role,
+      metadata: data.metadata ?? {},
+      createdAt: new Date(),
+    };
+    this.memberships.set(m.id, m);
+    return clone(m);
+  }
+
+  async findMembership(orgId: string, userId: string): Promise<RadonOrgMembership | null> {
+    for (const m of this.memberships.values()) {
+      if (m.orgId === orgId && m.userId === userId) return clone(m);
+    }
+    return null;
+  }
+
+  async listMembers(orgId: string): Promise<RadonOrgMembership[]> {
+    const out: RadonOrgMembership[] = [];
+    for (const m of this.memberships.values()) {
+      if (m.orgId === orgId) out.push(clone(m));
+    }
+    return out;
+  }
+
+  async listUserOrgs(userId: string): Promise<RadonOrgMembership[]> {
+    const out: RadonOrgMembership[] = [];
+    for (const m of this.memberships.values()) {
+      if (m.userId === userId) out.push(clone(m));
+    }
+    return out;
+  }
+
+  async updateMemberRole(
+    orgId: string,
+    userId: string,
+    role: OrgRole,
+  ): Promise<RadonOrgMembership> {
+    for (const m of this.memberships.values()) {
+      if (m.orgId === orgId && m.userId === userId) {
+        m.role = role;
+        return clone(m);
+      }
+    }
+    throw new Error("membership not found");
+  }
+
+  async removeMember(orgId: string, userId: string): Promise<void> {
+    for (const [id, m] of this.memberships) {
+      if (m.orgId === orgId && m.userId === userId) this.memberships.delete(id);
+    }
+  }
+
+  async createInvite(data: CreateInviteData): Promise<RadonOrgInvite> {
+    const invite: RadonOrgInvite = {
+      id: randomUUID(),
+      orgId: data.orgId,
+      email: data.email,
+      role: data.role,
+      tokenHash: data.tokenHash,
+      invitedByUserId: data.invitedByUserId,
+      expiresAt: data.expiresAt,
+      acceptedAt: null,
+      metadata: data.metadata ?? {},
+      createdAt: new Date(),
+    };
+    this.invites.set(invite.id, invite);
+    return clone(invite);
+  }
+
+  async findInviteByHash(tokenHash: string): Promise<RadonOrgInvite | null> {
+    for (const inv of this.invites.values()) {
+      if (inv.tokenHash === tokenHash) return clone(inv);
+    }
+    return null;
+  }
+
+  async markInviteAccepted(id: string, acceptedAt: Date): Promise<void> {
+    const inv = this.invites.get(id);
+    if (inv) inv.acceptedAt = acceptedAt;
+  }
+
+  async listOrgInvites(orgId: string): Promise<RadonOrgInvite[]> {
+    const out: RadonOrgInvite[] = [];
+    for (const inv of this.invites.values()) {
+      if (inv.orgId === orgId) out.push(clone(inv));
+    }
+    return out;
+  }
+
+  async deleteInvite(id: string): Promise<void> {
+    this.invites.delete(id);
+  }
+
+  // ─── GDPR export + cascade deletion ────────────────────────────────────
+  async exportUserData(userId: string): Promise<UserDataExport> {
+    const user = this.users.get(userId);
+    return {
+      user: user ? clone(user) : null,
+      identities: await this.listIdentities(userId),
+      sessions: await this.listUserSessions(userId),
+      refreshTokens: [...this.refreshTokens.values()]
+        .filter((t) => t.userId === userId)
+        .map(clone),
+      apiKeys: [...this.apiKeys.values()]
+        .filter((k) => k.userId === userId)
+        .map(clone),
+      memberships: await this.listUserOrgs(userId),
+    };
+  }
+
+  async deleteUser(userId: string): Promise<void> {
+    // Delete children first (cascade), then the user row.
+    for (const [id, i] of this.identities) {
+      if (i.userId === userId) this.identities.delete(id);
+    }
+    for (const [id, s] of this.sessions) {
+      if (s.userId === userId) this.sessions.delete(id);
+    }
+    for (const [id, t] of this.refreshTokens) {
+      if (t.userId === userId) this.refreshTokens.delete(id);
+    }
+    for (const [id, k] of this.apiKeys) {
+      if (k.userId === userId) this.apiKeys.delete(id);
+    }
+    for (const [id, m] of this.memberships) {
+      if (m.userId === userId) this.memberships.delete(id);
+    }
+    // One-time codes are keyed by identifier (email/phone), not userId; leave
+    // them to expire, but drop any that match the user's email.
+    const user = this.users.get(userId);
+    if (user?.email) {
+      for (const [id, c] of this.codes) {
+        if (c.identifier === user.email) this.codes.delete(id);
+      }
+    }
+    this.users.delete(userId);
   }
 }
 

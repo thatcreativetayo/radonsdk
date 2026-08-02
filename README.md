@@ -6,9 +6,9 @@ email + password (with reset), and Google OAuth — over **any** database, with
 service, no per-MAU pricing, no vendor lock-in.
 
 ```ts
-import { Radon } from "radon";
-import { postgresAdapter } from "radon/adapters/postgres";
-import { resendSender } from "radon/senders/resend";
+import { Radon } from "radonauth";
+import { postgresAdapter } from "radonauth/adapters/postgres";
+import { resendSender } from "radonauth/senders/resend";
 
 const auth = new Radon({
   adapter: postgresAdapter(pool),
@@ -39,7 +39,7 @@ const auth = new Radon({
 ### 1. Install
 
 ```bash
-npm install radon
+npm install radonauth
 # your database driver (pick one):
 npm install pg              # or mongoose / mysql2 / better-sqlite3 / @supabase/supabase-js / firebase-admin
 ```
@@ -58,9 +58,9 @@ RESEND_API_KEY=re_...                  # or your chosen provider's key
 
 ```ts
 // lib/auth.ts
-import { Radon } from "radon";
-import { postgresAdapter } from "radon/adapters/postgres";
-import { resendSender } from "radon/senders/resend";
+import { Radon } from "radonauth";
+import { postgresAdapter } from "radonauth/adapters/postgres";
+import { resendSender } from "radonauth/senders/resend";
 import { Pool } from "pg";
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
@@ -94,7 +94,7 @@ flow under one mount point (routes listed [below](#http-routes)).
 
 ```ts
 // app/api/auth/[...radon]/route.ts
-import { radonNextHandler } from "radon/integrations/next";
+import { radonNextHandler } from "radonauth/integrations/next";
 import { auth } from "@/lib/auth";
 
 const handler = radonNextHandler(auth, { basePath: "/api/auth" });
@@ -105,7 +105,7 @@ export const POST = handler;
 Protect a route / read the user:
 
 ```ts
-import { getUserFromRequest } from "radon/integrations/next";
+import { getUserFromRequest } from "radonauth/integrations/next";
 import { auth } from "@/lib/auth";
 
 export async function GET(req: Request) {
@@ -120,7 +120,7 @@ export async function GET(req: Request) {
 
 ```ts
 import express from "express";
-import { radonExpress, requireAuth } from "radon/integrations/express";
+import { radonExpress, requireAuth } from "radonauth/integrations/express";
 import { auth } from "./lib/auth";
 
 const app = express();
@@ -135,7 +135,7 @@ app.get("/me", requireAuth(auth), (req, res) => res.json(req.radonUser));
 
 ```ts
 import Fastify from "fastify";
-import { radonFastify, requireAuth } from "radon/integrations/fastify";
+import { radonFastify, requireAuth } from "radonauth/integrations/fastify";
 import { auth } from "./lib/auth";
 
 const app = Fastify();
@@ -149,7 +149,7 @@ app.get("/me", { preHandler: requireAuth(auth) }, (req) => req.radonUser);
 
 ```ts
 import { Hono } from "hono";
-import { radonHono, requireAuth } from "radon/integrations/hono";
+import { radonHono, requireAuth } from "radonauth/integrations/hono";
 import { auth } from "./lib/auth";
 
 const app = new Hono();
@@ -235,7 +235,7 @@ const current = await auth.getSessionUser(token);           // verify + load use
 Verify a token anywhere without an SDK instance — same secret:
 
 ```ts
-import { verifyToken } from "radon";
+import { verifyToken } from "radonauth";
 const claims = verifyToken(req.cookies.radon_session, process.env.RADON_SECRET!);
 ```
 
@@ -293,10 +293,10 @@ emailCode: {
 Each is a separate import so you only pull in what you use.
 
 ```ts
-import { resendSender }   from "radon/senders/resend";    // default
-import { sendgridSender } from "radon/senders/sendgrid";
-import { postmarkSender } from "radon/senders/postmark";
-import { sesSender }      from "radon/senders/ses";        // needs @aws-sdk/client-sesv2
+import { resendSender }   from "radonauth/senders/resend";    // default
+import { sendgridSender } from "radonauth/senders/sendgrid";
+import { postmarkSender } from "radonauth/senders/postmark";
+import { sesSender }      from "radonauth/senders/ses";        // needs @aws-sdk/client-sesv2
 
 resendSender({ apiKey, from: "Acme <auth@acme.com>" });
 sendgridSender({ apiKey, from: "auth@acme.com" });
@@ -307,7 +307,7 @@ sesSender({ region: "us-east-1", from: "auth@acme.com" });
 **Failover across providers:**
 
 ```ts
-import { multiSender } from "radon";
+import { multiSender } from "radonauth";
 const sender = multiSender(
   [resendSender({ apiKey }), sendgridSender({ apiKey: sg })],
   { onError: (e, i) => console.warn(`sender ${i} failed`, e) },
@@ -317,7 +317,7 @@ const sender = multiSender(
 Writing your own is one method:
 
 ```ts
-import type { EmailSender } from "radon";
+import type { EmailSender } from "radonauth";
 const mySender: EmailSender = {
   async send({ to, subject, html, text }) {
     await myTransport(to, subject, html ?? text);
@@ -335,13 +335,13 @@ tables via `auth.init()`; Prisma/Supabase/Firebase use schemas you define (see
 each adapter's docs in source, or the adapter reference).
 
 ```ts
-import { mongoAdapter }    from "radon/adapters/mongo";       // Mongoose Connection
-import { postgresAdapter } from "radon/adapters/postgres";    // pg Pool
-import { mysqlAdapter }    from "radon/adapters/mysql";       // mysql2 Pool
-import { sqliteAdapter }   from "radon/adapters/sqlite";      // better-sqlite3 Database
-import { prismaAdapter }   from "radon/adapters/prisma";      // PrismaClient
-import { supabaseAdapter } from "radon/adapters/supabase";    // SupabaseClient (service role)
-import { firebaseAdapter } from "radon/adapters/firebase";    // Firestore
+import { mongoAdapter }    from "radonauth/adapters/mongo";       // Mongoose Connection
+import { postgresAdapter } from "radonauth/adapters/postgres";    // pg Pool
+import { mysqlAdapter }    from "radonauth/adapters/mysql";       // mysql2 Pool
+import { sqliteAdapter }   from "radonauth/adapters/sqlite";      // better-sqlite3 Database
+import { prismaAdapter }   from "radonauth/adapters/prisma";      // PrismaClient
+import { supabaseAdapter } from "radonauth/adapters/supabase";    // SupabaseClient (service role)
+import { firebaseAdapter } from "radonauth/adapters/firebase";    // Firestore
 ```
 
 ---
@@ -396,7 +396,7 @@ Pro features require a license key. Set it in config and call `await auth.init()
 result for the process lifetime (never per request).
 
 ```ts
-import { Radon } from "radon";
+import { Radon } from "radonauth";
 
 const auth = new Radon({
   adapter,
@@ -454,7 +454,7 @@ digitalocean, microsoft, azuread, apple, wordpress, okta, auth0, shopify, steam.
 Some need per-instance params — use the builder presets:
 
 ```ts
-import { microsoftPreset, shopifyPreset, oktaPreset, auth0Preset } from "radon/pro/oauth";
+import { microsoftPreset, shopifyPreset, oktaPreset, auth0Preset } from "radonauth/pro/oauth";
 
 oauth: {
   work:   { preset: microsoftPreset({ tenant: "your-tenant-id" }), clientId, clientSecret, redirectUri },
@@ -491,7 +491,7 @@ Same shape as email codes, over SMS. Twilio is the default transport (pluggable
 like email senders).
 
 ```ts
-import { twilioSender } from "radon/pro/sms";
+import { twilioSender } from "radonauth/pro/sms";
 
 providers: { phoneOtp: { sender: twilioSender({ accountSid, authToken, from: "+14155550123" }) } }
 
@@ -546,17 +546,135 @@ const { user } = await auth.webauthn.finishAuthentication({ userId, response, ex
 Completing the set of ten. Same mount-and-go pattern as the free four.
 
 ```ts
-import { radonNestHandler, createRadonAuthGuard } from "radon/pro/integrations/nestjs";
-import { radonKoa }       from "radon/pro/integrations/koa";
-import { radonSvelteKit } from "radon/pro/integrations/sveltekit";
-import { radonNuxt }      from "radon/pro/integrations/nuxt";
-import { radonRemix }     from "radon/pro/integrations/remix";
-import { radonAstro }     from "radon/pro/integrations/astro";
+import { radonNestHandler, createRadonAuthGuard } from "radonauth/pro/integrations/nestjs";
+import { radonKoa }       from "radonauth/pro/integrations/koa";
+import { radonSvelteKit } from "radonauth/pro/integrations/sveltekit";
+import { radonNuxt }      from "radonauth/pro/integrations/nuxt";
+import { radonRemix }     from "radonauth/pro/integrations/remix";
+import { radonAstro }     from "radonauth/pro/integrations/astro";
 ```
 
 Each mounts on a catch-all route (`/api/auth/*`) and exposes the same routes as
 the free integrations, plus a `requireAuth`/guard for your own routes. See each
 module's doc comment for the exact route-file placement.
+
+## Sessions, orgs & platform primitives
+
+All configured under `providers` and reached via the SDK once licensed.
+
+### Refresh tokens (short access + long refresh, rotation)
+
+```ts
+providers: { refresh: { accessTtlSec: 900, refreshTtlMs: 30 * 864e5 } }
+
+const pair = await auth.refresh.issue({ userId, device: { label: "CLI" } });
+// pair.accessToken (short JWT) + pair.refreshToken (opaque, rotated on use)
+const next = await auth.refresh.refresh(pair.refreshToken); // rotates; old token dies
+await auth.refresh.revokeAllForUser(userId);
+```
+
+Presenting an already-rotated refresh token (theft/replay) revokes the whole
+token family and throws `RefreshTokenInvalidError`.
+
+### Multi-device sessions
+
+```ts
+providers: { sessions: {} }
+
+const { token } = await auth.sessionsProvider.create({ userId, device: { label: "Chrome/macOS", ip } });
+const devices = await auth.sessionsProvider.listDevices(userId, token); // current one is flagged
+await auth.sessionsProvider.revokeDevice(devices[0].id);   // one device
+await auth.sessionsProvider.revokeAll(userId);             // log out everywhere
+```
+
+### Anonymous / guest sessions + upgrade
+
+```ts
+const guest = await auth.sessionsProvider.createGuest({ metadata: { cart } });
+// ...associate data with guest.user.id...
+await auth.sessionsProvider.upgrade({
+  userId: guest.user.id, provider: "email", providerAccountId: email, email, emailVerified: true,
+});   // same user id → data preserved, guest flag cleared
+```
+
+### API keys (service-to-service / CLI)
+
+```ts
+providers: { apiKeys: {} }
+
+const { key, record } = await auth.apiKeys.create({ userId, name: "CI token", scopes: ["read"] });
+// key = "rk_<prefix>_<secret>" — shown ONCE. Only its hash is stored.
+const owner = await auth.apiKeys.verify(presentedKey);     // throws if invalid/expired/revoked
+await auth.apiKeys.revoke(record.id);
+```
+
+### Orgs / teams
+
+```ts
+providers: { orgs: { sender: resendSender({ apiKey }), inviteUrl: "https://app.com/invite" } }
+
+const { org } = await auth.orgs.create({ name: "Acme", ownerUserId });
+await auth.orgs.invite({ orgId: org.id, email: "new@acme.com", role: "member", invitedByUserId });
+const membership = await auth.orgs.acceptInvite(tokenFromEmail, acceptingUserId);
+await auth.orgs.setRole(org.id, userId, "admin");
+const members = await auth.orgs.listMembers(org.id);
+```
+
+Roles rank `owner` > `admin` > `member`; the last owner can't be removed or
+demoted. `auth.orgs.assertRole(orgId, userId, "admin")` gates your own actions.
+
+### Impersonation (support/debugging)
+
+```ts
+// ⚠️ Radon does NOT check who is an admin. Verify admin authorization YOURSELF first.
+const { token } = await auth.sessionsProvider.impersonate(adminUserId, targetUserId, {
+  reason: "support ticket #42",
+});
+// token carries `imp: true` + `act: adminUserId` claims and emits an `impersonation` event.
+```
+
+### Account export & deletion (GDPR)
+
+```ts
+providers: { account: {} }
+
+const data = await auth.account.exportData(userId);  // all records, secrets stripped
+await auth.account.deleteUser(userId);               // cascade: sessions, keys, identities, memberships
+```
+
+### Events / webhooks
+
+Hook side effects without forking Radon. Subscribing requires a license;
+handlers are isolated (a throwing handler never breaks auth).
+
+```ts
+const off = auth.on("user.created", ({ user }) => analytics.track(user));
+auth.on("login", ({ user, method }) => {});
+auth.on("session.revoked", ({ userId, all }) => {});
+auth.on("apikey.created", ({ apiKey }) => {});
+auth.on("org.member_added", ({ membership }) => {});
+auth.on("refresh.reuse_detected", ({ userId }) => alertSecurity(userId));
+```
+
+## Security
+
+Radon hashes every verifiable secret, encrypts the one reversible secret (TOTP)
+with **AES-256-GCM** using your `RADON_ENCRYPTION_KEY`, compares all secrets in
+constant time, ships secure-by-default cookies (`HttpOnly` + `Secure` +
+`SameSite=Lax`), and provides CSRF helpers. See [SECURITY.md](./SECURITY.md) for
+the full model and the dependency-audit results (production deps: 0 known
+vulnerabilities).
+
+```bash
+RADON_ENCRYPTION_KEY=$(openssl rand -hex 32)   # required for TOTP; encrypts reversible secrets at rest
+```
+
+## Adapter capabilities
+
+The pro session/org/key/deletion features need extra adapter methods. All 7
+built-in adapters (+ the in-memory reference) implement them. A **custom**
+adapter missing a method throws a clear `AdapterCapabilityError` naming the
+method and feature — nothing fails silently.
 
 ## License
 

@@ -16,7 +16,7 @@ import {
  *
  * @example
  * import express from "express";
- * import { radonExpress, requireAuth } from "radon/integrations/express";
+ * import { radonExpress, requireAuth } from "radonauth/integrations/express";
  *
  * const app = express();
  * app.use(express.json());
@@ -165,3 +165,6 @@ function pathFromUrl(url: string): string {
   const q = url.indexOf("?");
   return q === -1 ? url : url.slice(0, q);
 }
+
+// CSRF helpers (double-submit cookie) for your own state-changing endpoints.
+export { issueCsrfToken, verifyCsrfToken, CSRF_COOKIE, CSRF_HEADER } from "./csrf.js";

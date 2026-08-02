@@ -75,6 +75,12 @@ export type {
   CreateOneTimeCodeData,
   UpdateOneTimeCodeData,
   CreateSessionData,
+  CreateRefreshTokenData,
+  CreateApiKeyData,
+  CreateOrgData,
+  CreateMembershipData,
+  CreateInviteData,
+  UserDataExport,
 } from "./types/adapter.js";
 export type {
   Metadata,
@@ -119,6 +125,12 @@ export {
   SmsSendError,
   WebAuthnError,
   TotpError,
+  AdapterCapabilityError,
+  ApiKeyInvalidError,
+  RefreshTokenInvalidError,
+  OrgError,
+  NotAuthorizedError,
+  EncryptionRequiredError,
 } from "./errors.js";
 export type { RadonErrorCode } from "./errors.js";
 
@@ -128,5 +140,21 @@ export type {
   PhoneOtpConfig,
   TotpConfig,
   WebAuthnConfig,
+  RefreshConfig,
+  ApiKeysConfig,
+  SessionsConfig,
+  OrgsConfig,
+  AccountConfig,
   LicenseConfig,
 } from "./sdk/config.js";
+
+// ─── Pro entity types (records adapters store) ────────────────────────────
+export type {
+  RadonRefreshToken,
+  RadonApiKey,
+  RadonOrg,
+  RadonOrgMembership,
+  RadonOrgInvite,
+  OrgRole,
+  DeviceInfo,
+} from "./types/entities.js";

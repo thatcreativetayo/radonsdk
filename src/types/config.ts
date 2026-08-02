@@ -51,7 +51,18 @@ export interface RadonConfig {
   hasher?: Hasher;
   /** Injectable clock, primarily for testing. Defaults to `() => new Date()`. */
   now?: () => Date;
+  /**
+   * Optional low-level lifecycle hook. The SDK wires this to its event bus so
+   * `user.created` / `session.created` fire uniformly across all providers.
+   * Fire-and-forget; failures here must not break auth.
+   */
+  onEvent?: (event: EngineEvent) => void;
 }
+
+/** Low-level engine lifecycle events (a subset of the SDK's event map). */
+export type EngineEvent =
+  | { type: "user.created"; userId: string }
+  | { type: "session.created"; userId: string; sessionId: string };
 
 /** Fully-resolved config with all defaults applied. */
 export interface ResolvedConfig {
@@ -61,4 +72,5 @@ export interface ResolvedConfig {
   session: Required<SessionConfig>;
   hasher: Hasher;
   now: () => Date;
+  onEvent?: (event: EngineEvent) => void;
 }

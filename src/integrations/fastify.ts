@@ -16,7 +16,7 @@ import {
  *
  * @example
  * import Fastify from "fastify";
- * import { radonFastify, requireAuth } from "radon/integrations/fastify";
+ * import { radonFastify, requireAuth } from "radonauth/integrations/fastify";
  *
  * const app = Fastify();
  * await app.register(radonFastify(auth), { prefix: "/api/auth" });
@@ -136,3 +136,6 @@ function pathFromUrl(url: string): string {
   const q = url.indexOf("?");
   return q === -1 ? url : url.slice(0, q);
 }
+
+// CSRF helpers (double-submit cookie) for your own state-changing endpoints.
+export { issueCsrfToken, verifyCsrfToken, CSRF_COOKIE, CSRF_HEADER } from "./csrf.js";

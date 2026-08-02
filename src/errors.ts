@@ -25,7 +25,13 @@ export type RadonErrorCode =
   | "license_invalid"
   | "sms_send_failed"
   | "webauthn_error"
-  | "totp_error";
+  | "totp_error"
+  | "adapter_capability"
+  | "api_key_invalid"
+  | "refresh_token_invalid"
+  | "org_error"
+  | "not_authorized"
+  | "encryption_required";
 
 export class RadonError extends Error {
   readonly code: RadonErrorCode;
@@ -224,5 +230,57 @@ export class TotpError extends RadonError {
   constructor(message: string) {
     super("totp_error", message);
     this.name = "TotpError";
+  }
+}
+
+export class AdapterCapabilityError extends RadonError {
+  constructor(method: string, feature: string) {
+    super(
+      "adapter_capability",
+      `This feature ("${feature}") needs the adapter to implement "${method}", ` +
+        `but the configured adapter does not. Use a built-in adapter (radon/adapters/*) ` +
+        `or add the method to your custom adapter.`,
+    );
+    this.name = "AdapterCapabilityError";
+  }
+}
+
+export class ApiKeyInvalidError extends RadonError {
+  constructor(message = "The API key is invalid, expired, or revoked.") {
+    super("api_key_invalid", message);
+    this.name = "ApiKeyInvalidError";
+  }
+}
+
+export class RefreshTokenInvalidError extends RadonError {
+  constructor(message = "The refresh token is invalid, expired, or already used.") {
+    super("refresh_token_invalid", message);
+    this.name = "RefreshTokenInvalidError";
+  }
+}
+
+export class OrgError extends RadonError {
+  constructor(message: string) {
+    super("org_error", message);
+    this.name = "OrgError";
+  }
+}
+
+export class NotAuthorizedError extends RadonError {
+  constructor(message = "Not authorized to perform this action.") {
+    super("not_authorized", message);
+    this.name = "NotAuthorizedError";
+  }
+}
+
+export class EncryptionRequiredError extends RadonError {
+  constructor(feature: string) {
+    super(
+      "encryption_required",
+      `"${feature}" stores a reversible secret and requires encryption at rest. ` +
+        `Set RADON_ENCRYPTION_KEY (a 32-byte key) in your environment, or pass ` +
+        `\`encryptionKey\` in the Radon config.`,
+    );
+    this.name = "EncryptionRequiredError";
   }
 }

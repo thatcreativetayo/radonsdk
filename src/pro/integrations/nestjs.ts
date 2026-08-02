@@ -20,7 +20,7 @@ import {
  * @example
  * // auth.controller.ts (Express platform)
  * import { All, Controller, Req, Res } from "@nestjs/common";
- * import { radonNestHandler } from "radon/pro/integrations/nestjs";
+ * import { radonNestHandler } from "radonauth/pro/integrations/nestjs";
  * import { auth } from "./auth";
  *
  * const handler = radonNestHandler(auth, { basePath: "/api/auth" });

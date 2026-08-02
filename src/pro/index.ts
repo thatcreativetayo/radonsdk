@@ -85,3 +85,64 @@ export {
   type AuthenticationChallenge,
   type SimpleWebAuthnServer,
 } from "./webauthn/index.js";
+
+// Refresh tokens
+export {
+  RefreshTokenProvider,
+  type RefreshTokenProviderOptions,
+  type IssuePairInput,
+  type TokenPair,
+} from "./refresh.js";
+
+// Multi-device sessions, guest sessions, impersonation
+export {
+  SessionProvider,
+  type SessionProviderOptions,
+  type DeviceSession,
+  type GuestResult,
+} from "./sessions.js";
+
+// API keys
+export {
+  ApiKeyProvider,
+  type ApiKeyProviderOptions,
+  type CreateApiKeyInput,
+  type CreateApiKeyResult,
+  type PublicApiKey,
+} from "./api-keys.js";
+
+// Orgs / teams
+export {
+  OrgProvider,
+  type OrgProviderOptions,
+  type CreateOrgInput,
+  type InviteInput,
+  type InviteResult,
+} from "./orgs.js";
+
+// Account lifecycle (GDPR export + deletion)
+export { AccountProvider, type AccountProviderOptions } from "./account.js";
+
+// Events
+export {
+  EventBus,
+  type RadonEventMap,
+  type RadonEventName,
+  type RadonEventHandler,
+  type EventBusOptions,
+  type Unsubscribe,
+} from "./events.js";
+
+// Encryption at rest + timing-safe helpers
+export {
+  createEncryptor,
+  getEncryptor,
+  resolveEncryptionKey,
+  timingSafeEqualStr,
+  timingSafeEqualHex,
+  sha256Hex,
+  type Encryptor,
+} from "../engine/encryption.js";
+
+// Adapter capability helpers
+export { requireAdapterMethod, adapterSupports } from "./capability.js";

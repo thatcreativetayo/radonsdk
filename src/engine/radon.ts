@@ -207,6 +207,7 @@ export class RadonEngine {
       providerAccountId: input.providerAccountId,
       metadata: input.identityMetadata ?? {},
     });
+    this.cfg.onEvent?.({ type: "user.created", userId: user.id });
     return { user, created: true, linked: true, merged: false };
   }
 
@@ -233,6 +234,7 @@ export class RadonEngine {
       metadata: input.metadata ?? {},
     });
 
+    this.cfg.onEvent?.({ type: "session.created", userId: input.userId, sessionId: session.id });
     return { token, session };
   }
 

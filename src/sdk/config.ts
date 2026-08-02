@@ -93,6 +93,44 @@ export interface WebAuthnConfig {
   lib?: SimpleWebAuthnServer;
 }
 
+/** Refresh-token provider config (short access + long refresh, rotation). */
+export interface RefreshConfig {
+  /** Access-token lifetime in seconds. Default 900 (15 min). */
+  accessTtlSec?: number;
+  /** Refresh-token lifetime in ms. Default 30 days. */
+  refreshTtlMs?: number;
+  /** Bytes of entropy in a refresh token. Default 32. */
+  refreshTokenBytes?: number;
+}
+
+/** API-key provider config (service-to-service / CLI keys). */
+export interface ApiKeysConfig {
+  /** Brand prefix for keys, e.g. "rk". Default "rk". */
+  keyPrefix?: string;
+  /** Bytes of entropy in the secret portion. Default 24. */
+  secretBytes?: number;
+}
+
+/** Multi-device sessions / guest / impersonation config. Enable with `{}`. */
+export interface SessionsConfig {
+  /** Reserved for future options; presence enables the provider. */
+  enabled?: boolean;
+}
+
+/** Org / team primitives config. */
+export interface OrgsConfig {
+  /** Sender for invite emails (optional if you deliver invites yourself). */
+  sender?: EmailSender;
+  /** Base URL invites link to; the token is appended as `?token=`. */
+  inviteUrl?: string;
+  from?: string;
+}
+
+/** Account lifecycle (GDPR export + deletion) config. Enable with `{}`. */
+export interface AccountConfig {
+  enabled?: boolean;
+}
+
 export interface ProvidersConfig {
   // Free tier
   emailCode?: EmailCodeConfig;
@@ -105,6 +143,16 @@ export interface ProvidersConfig {
   phoneOtp?: PhoneOtpConfig;
   totp?: TotpConfig;
   webauthn?: WebAuthnConfig;
+  /** Refresh-token flow (short access + long refresh, rotation). */
+  refresh?: RefreshConfig;
+  /** API-key auth for service-to-service / CLI. */
+  apiKeys?: ApiKeysConfig;
+  /** Multi-device sessions, guest sessions, impersonation. */
+  sessions?: SessionsConfig;
+  /** Org / team primitives. */
+  orgs?: OrgsConfig;
+  /** Account data export + deletion (GDPR). */
+  account?: AccountConfig;
 }
 
 /** License configuration for the pro tier. */
@@ -146,6 +194,14 @@ export interface RadonSdkConfig {
   licenseKey?: string;
   /** Advanced license configuration (endpoint, instance id, …). */
   license?: LicenseConfig;
+  /**
+   * 32-byte symmetric key for encryption-at-rest of reversible secrets (TOTP
+   * secrets). Falls back to the RADON_ENCRYPTION_KEY env var. Accepts hex,
+   * base64, or base64url. Generate with `openssl rand -hex 32`.
+   */
+  encryptionKey?: string;
+  /** Handler invoked when an event handler throws (defaults to console.error). */
+  onEventError?: (error: unknown, event: string) => void;
   /** Engine one-time-code settings (length, ttl, attempts). */
   code?: CodeConfig;
   /** Engine rate-limit settings. */

@@ -11,7 +11,7 @@ import { requestToNormalized, toResponse, tokenFromRequest } from "./hono.js";
  *
  * @example
  * // app/api/auth/[...radon]/route.ts
- * import { radonNextHandler } from "radon/integrations/next";
+ * import { radonNextHandler } from "radonauth/integrations/next";
  * import { auth } from "@/lib/auth";
  * const handler = radonNextHandler(auth, { basePath: "/api/auth" });
  * export const GET = handler;
@@ -73,3 +73,6 @@ export function getSessionClaims(
     return null;
   }
 }
+
+// CSRF helpers (double-submit cookie) for your own state-changing endpoints.
+export { issueCsrfToken, verifyCsrfToken, CSRF_COOKIE, CSRF_HEADER } from "./csrf.js";

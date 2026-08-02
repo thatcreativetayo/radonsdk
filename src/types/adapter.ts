@@ -1,8 +1,15 @@
 import type {
   CodePurpose,
+  DeviceInfo,
   Metadata,
+  OrgRole,
+  RadonApiKey,
   RadonIdentity,
   RadonOneTimeCode,
+  RadonOrg,
+  RadonOrgInvite,
+  RadonOrgMembership,
+  RadonRefreshToken,
   RadonSession,
   RadonUser,
 } from "./entities.js";
@@ -61,6 +68,61 @@ export interface CreateSessionData {
   tokenHash: string;
   expiresAt: Date;
   metadata?: Metadata;
+}
+
+// ─── Pro write DTOs ─────────────────────────────────────────────────────────
+
+export interface CreateRefreshTokenData {
+  userId: string;
+  tokenHash: string;
+  familyId: string;
+  expiresAt: Date;
+  device?: DeviceInfo;
+  metadata?: Metadata;
+}
+
+export interface CreateApiKeyData {
+  userId: string | null;
+  orgId: string | null;
+  prefix: string;
+  keyHash: string;
+  name: string;
+  scopes: string[];
+  expiresAt: Date | null;
+  metadata?: Metadata;
+}
+
+export interface CreateOrgData {
+  name: string;
+  slug: string;
+  metadata?: Metadata;
+}
+
+export interface CreateMembershipData {
+  orgId: string;
+  userId: string;
+  role: OrgRole;
+  metadata?: Metadata;
+}
+
+export interface CreateInviteData {
+  orgId: string;
+  email: string;
+  role: OrgRole;
+  tokenHash: string;
+  invitedByUserId: string | null;
+  expiresAt: Date;
+  metadata?: Metadata;
+}
+
+/** Everything stored for a user, for GDPR export. */
+export interface UserDataExport {
+  user: RadonUser | null;
+  identities: RadonIdentity[];
+  sessions: RadonSession[];
+  refreshTokens?: RadonRefreshToken[];
+  apiKeys?: RadonApiKey[];
+  memberships?: RadonOrgMembership[];
 }
 
 /**
@@ -144,4 +206,61 @@ export interface RadonAdapter {
   deleteUserSessions(userId: string): Promise<void>;
   /** Delete sessions that expired before `now`. Returns the number removed. */
   deleteExpiredSessions(now: Date): Promise<number>;
+
+  // ─── Pro: multi-device session tracking (optional) ─────────────────────
+  /** List all sessions for a user (for "active devices" UIs). */
+  listUserSessions?(userId: string): Promise<RadonSession[]>;
+  /** Delete a single session by its id (revoke one device). */
+  deleteSessionById?(sessionId: string): Promise<void>;
+
+  // ─── Pro: refresh tokens (optional) ────────────────────────────────────
+  createRefreshToken?(data: CreateRefreshTokenData): Promise<RadonRefreshToken>;
+  findRefreshTokenByHash?(tokenHash: string): Promise<RadonRefreshToken | null>;
+  /** Mark a refresh token used (rotation) — set usedAt. */
+  markRefreshTokenUsed?(id: string, usedAt: Date): Promise<void>;
+  /** Revoke a single refresh token by id. */
+  revokeRefreshToken?(id: string): Promise<void>;
+  /** Revoke every refresh token in a family (reuse-detection response). */
+  revokeRefreshTokenFamily?(familyId: string): Promise<void>;
+  /** Revoke all refresh tokens for a user. */
+  revokeUserRefreshTokens?(userId: string): Promise<void>;
+  deleteExpiredRefreshTokens?(now: Date): Promise<number>;
+
+  // ─── Pro: API keys (optional) ──────────────────────────────────────────
+  createApiKey?(data: CreateApiKeyData): Promise<RadonApiKey>;
+  findApiKeyByHash?(keyHash: string): Promise<RadonApiKey | null>;
+  listApiKeys?(owner: { userId?: string; orgId?: string }): Promise<RadonApiKey[]>;
+  touchApiKey?(id: string, lastUsedAt: Date): Promise<void>;
+  revokeApiKey?(id: string): Promise<void>;
+
+  // ─── Pro: orgs / teams (optional) ──────────────────────────────────────
+  createOrg?(data: CreateOrgData): Promise<RadonOrg>;
+  findOrgById?(id: string): Promise<RadonOrg | null>;
+  findOrgBySlug?(slug: string): Promise<RadonOrg | null>;
+  updateOrg?(id: string, patch: { name?: string; metadata?: Metadata }): Promise<RadonOrg>;
+  deleteOrg?(id: string): Promise<void>;
+
+  addMember?(data: CreateMembershipData): Promise<RadonOrgMembership>;
+  findMembership?(orgId: string, userId: string): Promise<RadonOrgMembership | null>;
+  listMembers?(orgId: string): Promise<RadonOrgMembership[]>;
+  listUserOrgs?(userId: string): Promise<RadonOrgMembership[]>;
+  updateMemberRole?(orgId: string, userId: string, role: OrgRole): Promise<RadonOrgMembership>;
+  removeMember?(orgId: string, userId: string): Promise<void>;
+
+  createInvite?(data: CreateInviteData): Promise<RadonOrgInvite>;
+  findInviteByHash?(tokenHash: string): Promise<RadonOrgInvite | null>;
+  markInviteAccepted?(id: string, acceptedAt: Date): Promise<void>;
+  listOrgInvites?(orgId: string): Promise<RadonOrgInvite[]>;
+  deleteInvite?(id: string): Promise<void>;
+
+  // ─── Pro: GDPR export + cascade deletion (optional) ────────────────────
+  /** Return every stored record for a user (right-to-access / data export). */
+  exportUserData?(userId: string): Promise<UserDataExport>;
+  /**
+   * Fully delete a user and everything owned by them (sessions, codes,
+   * identities, refresh tokens, API keys, org memberships) — right-to-erasure.
+   * Adapters that can't cascade atomically should delete children before the
+   * user row.
+   */
+  deleteUser?(userId: string): Promise<void>;
 }

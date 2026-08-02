@@ -4,6 +4,10 @@ import { MemoryAdapter } from "../src/adapters/memory.js";
 import { PhoneOtpProvider, normalizePhone } from "../src/pro/sms/index.js";
 import { TotpProvider } from "../src/pro/totp/index.js";
 import { generateTotp } from "../src/pro/totp/totp.js";
+import { createEncryptor, resolveEncryptionKey } from "../src/engine/encryption.js";
+
+// TOTP secrets are reversible, so the provider requires an encryptor.
+const encryptor = createEncryptor(resolveEncryptionKey("c".repeat(64)));
 
 class FakeSms {
   sent: Array<{ to: string; text: string }> = [];
@@ -63,7 +67,7 @@ describe("TOTP provider (2FA)", () => {
 
   it("enrolls, confirms, and verifies", async () => {
     const engine = new RadonEngine({ adapter: new MemoryAdapter() });
-    const totp = new TotpProvider({ engine, issuer: "TestApp" });
+    const totp = new TotpProvider({ engine, issuer: "TestApp", encryptor });
     const user = await makeUser(engine);
 
     expect(await totp.isEnabled(user.id)).toBe(false);
@@ -84,7 +88,7 @@ describe("TOTP provider (2FA)", () => {
 
   it("consumes a recovery code once", async () => {
     const engine = new RadonEngine({ adapter: new MemoryAdapter() });
-    const totp = new TotpProvider({ engine, issuer: "TestApp" });
+    const totp = new TotpProvider({ engine, issuer: "TestApp", encryptor });
     const user = await makeUser(engine);
     const { secret } = await totp.beginEnrollment(user.id);
     const { recoveryCodes } = await totp.confirmEnrollment(user.id, generateTotp(secret));
@@ -97,7 +101,7 @@ describe("TOTP provider (2FA)", () => {
 
   it("rejects enrollment confirmation with a wrong code", async () => {
     const engine = new RadonEngine({ adapter: new MemoryAdapter() });
-    const totp = new TotpProvider({ engine, issuer: "TestApp" });
+    const totp = new TotpProvider({ engine, issuer: "TestApp", encryptor });
     const user = await makeUser(engine);
     await totp.beginEnrollment(user.id);
     await expect(totp.confirmEnrollment(user.id, "000000")).rejects.toThrow();

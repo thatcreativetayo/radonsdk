@@ -60,12 +60,16 @@ export interface HandlerOptions {
 
 const DEFAULT_COOKIE = "radon_session";
 
-/** Sensible defaults for a session cookie. `secure` should be on in production. */
+/**
+ * Secure-by-default session cookie options: HttpOnly (no JS access, blocks XSS
+ * token theft), Secure (HTTPS only), SameSite=Lax (blocks cross-site POST/CSRF
+ * while allowing top-level navigation). All overridable, but safe out of the box.
+ */
 export function sessionCookieOptions(
   maxAgeSec: number,
   overrides?: CookieOptions,
 ): CookieOptions {
-  return {
+  const merged: CookieOptions = {
     httpOnly: true,
     secure: true,
     sameSite: "lax",
@@ -73,6 +77,9 @@ export function sessionCookieOptions(
     maxAge: maxAgeSec,
     ...overrides,
   };
+  // Browsers reject SameSite=None cookies without Secure; enforce it.
+  if (merged.sameSite === "none") merged.secure = true;
+  return merged;
 }
 
 interface Ctx {
@@ -317,12 +324,21 @@ function statusForError(code: string): number {
     case "code_expired":
     case "code_not_found":
     case "max_attempts_exceeded":
+    case "api_key_invalid":
+    case "refresh_token_invalid":
       return 401;
+    case "not_authorized":
+      return 403;
     case "email_exists":
       return 409;
     case "weak_password":
     case "invalid_config":
+    case "org_error":
+    case "encryption_required":
       return 400;
+    case "license_required":
+    case "adapter_capability":
+      return 501;
     case "provider_not_configured":
       return 501;
     case "user_not_found":

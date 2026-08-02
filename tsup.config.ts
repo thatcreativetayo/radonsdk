@@ -29,6 +29,12 @@ export default defineConfig({
     "pro/sms": "src/pro/sms/index.ts",
     "pro/totp": "src/pro/totp/index.ts",
     "pro/webauthn": "src/pro/webauthn/index.ts",
+    "pro/refresh": "src/pro/refresh.ts",
+    "pro/sessions": "src/pro/sessions.ts",
+    "pro/api-keys": "src/pro/api-keys.ts",
+    "pro/orgs": "src/pro/orgs.ts",
+    "pro/account": "src/pro/account.ts",
+    "pro/events": "src/pro/events.ts",
     // Pro framework integrations
     "pro/integrations/nestjs": "src/pro/integrations/nestjs.ts",
     "pro/integrations/koa": "src/pro/integrations/koa.ts",

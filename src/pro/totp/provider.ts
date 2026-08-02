@@ -1,6 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { RadonEngine } from "../../engine/radon.js";
-import { TotpError } from "../../errors.js";
+import { type Encryptor, getEncryptor } from "../../engine/encryption.js";
+import { EncryptionRequiredError, TotpError } from "../../errors.js";
 import type { Metadata, RadonUser } from "../../types/entities.js";
 import {
   type TotpOptions,
@@ -35,6 +36,13 @@ export interface TotpProviderOptions {
   totp?: TotpOptions;
   /** Steps of drift tolerated on verify. Default 1 (±30s). */
   window?: number;
+  /**
+   * Encryptor for the TOTP secret at rest. A TOTP secret is reversible (we must
+   * read it back to verify codes), so it MUST be encrypted, not just hashed.
+   * Defaults to `getEncryptor()` (reads RADON_ENCRYPTION_KEY). If no key is
+   * configured, enrollment throws {@link EncryptionRequiredError}.
+   */
+  encryptor?: Encryptor;
 }
 
 export interface EnrollmentChallenge {
@@ -57,7 +65,11 @@ interface TotpState {
 }
 
 export class TotpProvider {
-  constructor(private readonly opts: TotpProviderOptions) {}
+  private readonly encryptor: Encryptor;
+
+  constructor(private readonly opts: TotpProviderOptions) {
+    this.encryptor = opts.encryptor ?? getEncryptor();
+  }
 
   /** Whether 2FA is enabled for a user. */
   async isEnabled(userId: string): Promise<boolean> {
@@ -67,9 +79,12 @@ export class TotpProvider {
 
   /**
    * Step 1 — generate a secret and provisioning URI. The secret is stored as
-   * `pending` until confirmed; 2FA is not yet active.
+   * `pending` (encrypted at rest) until confirmed; 2FA is not yet active.
    */
   async beginEnrollment(userId: string): Promise<EnrollmentChallenge> {
+    // A TOTP secret must be read back to verify codes, so it can't be hashed —
+    // it must be encrypted. Refuse to enroll without a configured key.
+    if (!this.encryptor.enabled) throw new EncryptionRequiredError("TOTP 2FA");
     const user = await this.getUser(userId);
     const secret = generateSecret();
     await this.writeState(user, { ...(await this.readState(userId)), pending: secret });
@@ -165,16 +180,39 @@ export class TotpProvider {
     const user = await this.opts.engine.adapter.findUserById(userId);
     if (!user) throw new TotpError("User not found.");
     const ns = (user.metadata[NS] as { totp?: TotpState } | undefined) ?? {};
-    return ns.totp ?? {};
+    const stored = ns.totp ?? {};
+    // Decrypt the reversible secret fields for in-memory use.
+    return {
+      ...stored,
+      secret: stored.secret ? this.decrypt(stored.secret) : undefined,
+      pending: stored.pending ? this.decrypt(stored.pending) : undefined,
+    };
   }
 
   private async writeState(user: RadonUser, totp: TotpState): Promise<void> {
     const prevNs = (user.metadata[NS] as Metadata | undefined) ?? {};
+    // Encrypt the reversible secret fields at rest.
+    const persisted: TotpState = {
+      ...totp,
+      secret: totp.secret ? this.encryptor.encrypt(totp.secret) : undefined,
+      pending: totp.pending ? this.encryptor.encrypt(totp.pending) : undefined,
+    };
     const metadata: Metadata = {
       ...user.metadata,
-      [NS]: { ...prevNs, totp },
+      [NS]: { ...prevNs, totp: persisted },
     };
     await this.opts.engine.adapter.updateUser(user.id, { metadata });
+  }
+
+  /** Decrypt a stored secret, tolerating legacy plaintext if encryption was off. */
+  private decrypt(value: string): string {
+    if (!this.encryptor.enabled) return value;
+    try {
+      return this.encryptor.decrypt(value);
+    } catch {
+      // Value predates encryption (stored plaintext) — return as-is.
+      return value;
+    }
   }
 }
 

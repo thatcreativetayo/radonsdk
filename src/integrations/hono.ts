@@ -18,7 +18,7 @@ import {
  *
  * @example
  * import { Hono } from "hono";
- * import { radonHono, requireAuth } from "radon/integrations/hono";
+ * import { radonHono, requireAuth } from "radonauth/integrations/hono";
  *
  * const app = new Hono();
  * app.all("/api/auth/*", radonHono(auth, { basePath: "/api/auth" }));
@@ -144,3 +144,6 @@ async function parseBody(request: Request): Promise<Record<string, unknown>> {
   }
   return {};
 }
+
+// CSRF helpers (double-submit cookie) for your own state-changing endpoints.
+export { issueCsrfToken, verifyCsrfToken, CSRF_COOKIE, CSRF_HEADER } from "./csrf.js";
