@@ -24,9 +24,8 @@ async function makeAuth(extra: Record<string, unknown> = {}) {
     encryptionKey: ENC_KEY,
     licenseKey: "RDN-TEST-KEY0-0001",
     license: {
-      appUrl: "https://app.test",
       fetch: vi.fn(async () =>
-        new Response(JSON.stringify({ valid: true, plan: "pro" }), {
+        new Response(JSON.stringify({ valid: true, email: "buyer@example.com" }), {
           status: 200,
           headers: { "content-type": "application/json" },
         }),
@@ -354,9 +353,8 @@ describe("TOTP encryption at rest", () => {
       session: { secret: SECRET },
       licenseKey: "RDN-TEST-KEY0-0002",
       license: {
-        appUrl: "https://app.test",
         fetch: vi.fn(async () =>
-          new Response(JSON.stringify({ valid: true, plan: "pro" }), {
+          new Response(JSON.stringify({ valid: true, email: "buyer@example.com" }), {
             headers: { "content-type": "application/json" },
           }),
         ) as unknown as typeof fetch,

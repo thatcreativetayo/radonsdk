@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { LicenseInvalidError } from "../errors.js";
 import { getFetch } from "../senders/types.js";
 
@@ -10,45 +9,42 @@ import { getFetch } from "../senders/types.js";
  * endpoint is pinged at most once, never per auth request.
  *
  * The check runs inside the SDK's async `init()`. Pro-provider access before a
- * successful check throws {@link LicenseRequiredError}.
+ * successful check throws {@link LicenseRequiredError}. On success the SDK
+ * prints a console watermark: `[radon] licensed to: a***@example.com`.
  */
 
 export interface LicenseClientOptions {
-  /** The license key from the consumer's config. */
+  /** The license key from the consumer's config (e.g. "radon_…"). */
   licenseKey: string;
   /** Verify endpoint. Defaults to the hosted service or RADON_LICENSE_URL. */
   verifyUrl?: string;
-  /**
-   * Stable identifier for this deployment, used for the anti-sharing domain
-   * lock. Defaults to a hash of `appUrl`/hostname. Pass explicitly in
-   * multi-host deployments so all hosts share one instance id.
-   */
-  instanceId?: string;
-  /** The app's public URL/domain, used to derive `instanceId` if not given. */
-  appUrl?: string;
   /** Injectable fetch (tests, proxies). */
   fetch?: typeof fetch;
   /** Network timeout in ms. Default 8000. */
   timeoutMs?: number;
+  /** Print the "licensed to" watermark on a successful check. Default true. */
+  watermark?: boolean;
+  /** Injectable logger for the watermark (defaults to console.log). */
+  log?: (message: string) => void;
 }
 
+/** The `/verify` response shape returned by the license service. */
 export interface LicenseStatus {
   valid: boolean;
-  plan?: string;
-  reason?: string;
-  /** True when validated offline via a signed key rather than the endpoint. */
-  offline?: boolean;
+  /** The buyer's email, returned on a valid key (used for the watermark). */
+  email?: string;
 }
 
 const DEFAULT_VERIFY_URL =
-  process.env.RADON_LICENSE_URL ?? "https://licenses.radon.dev/verify";
+  process.env.RADON_LICENSE_URL ?? "https://licenses.radonauth.dev/verify";
 
 export class LicenseClient {
   private readonly licenseKey: string;
   private readonly verifyUrl: string;
-  private readonly instanceId: string;
   private readonly fetchImpl: typeof fetch;
   private readonly timeoutMs: number;
+  private readonly watermark: boolean;
+  private readonly log: (message: string) => void;
 
   /** Cached result for the process lifetime (null until first check). */
   private cached: LicenseStatus | null = null;
@@ -56,9 +52,11 @@ export class LicenseClient {
   constructor(options: LicenseClientOptions) {
     this.licenseKey = options.licenseKey.trim();
     this.verifyUrl = options.verifyUrl ?? DEFAULT_VERIFY_URL;
-    this.instanceId = options.instanceId ?? deriveInstanceId(options.appUrl);
     this.fetchImpl = getFetch(options.fetch);
     this.timeoutMs = options.timeoutMs ?? 8000;
+    this.watermark = options.watermark ?? true;
+    // eslint-disable-next-line no-console
+    this.log = options.log ?? ((m) => console.log(m));
   }
 
   /** True once a valid license has been confirmed this process. */
@@ -71,14 +69,10 @@ export class LicenseClient {
   }
 
   /**
-   * Verify the license. Caches success for the process lifetime; subsequent
-   * calls return the cached result without touching the network.
-   *
-   * Order of attempts:
-   *   1. If the key is a signed offline key, validate its signature locally.
-   *   2. Otherwise call the verify endpoint (domain-locked).
-   * A confirmed-invalid key throws {@link LicenseInvalidError}; a network
-   * failure on an unsigned key also throws (fail closed).
+   * Verify the license against the service. Caches success for the process
+   * lifetime; subsequent calls return the cached result without touching the
+   * network. A confirmed-invalid key OR a network failure throws
+   * {@link LicenseInvalidError} (fail closed). Prints the watermark on success.
    */
   async verify(): Promise<LicenseStatus> {
     if (this.cached?.valid) return this.cached;
@@ -87,14 +81,6 @@ export class LicenseClient {
       throw new LicenseInvalidError("no license key provided");
     }
 
-    // 1. Offline signed key (defense in depth / works if the service is down).
-    const offline = verifyOfflineKey(this.licenseKey);
-    if (offline) {
-      this.cached = { valid: true, plan: offline.plan, offline: true };
-      return this.cached;
-    }
-
-    // 2. Endpoint check.
     let result: LicenseStatus;
     try {
       result = await this.callEndpoint();
@@ -105,9 +91,13 @@ export class LicenseClient {
     }
 
     if (!result.valid) {
-      throw new LicenseInvalidError(result.reason ?? "invalid");
+      throw new LicenseInvalidError("the license key is invalid or revoked");
     }
+
     this.cached = result;
+    if (this.watermark) {
+      this.log(`[radon] licensed to: ${maskEmail(result.email)}`);
+    }
     return result;
   }
 
@@ -118,14 +108,11 @@ export class LicenseClient {
       const res = await this.fetchImpl(this.verifyUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          licenseKey: this.licenseKey,
-          instanceId: this.instanceId,
-        }),
+        body: JSON.stringify({ key: this.licenseKey }),
         signal: controller.signal,
       });
       if (!res.ok) {
-        return { valid: false, reason: `http_${res.status}` };
+        return { valid: false };
       }
       return (await res.json()) as LicenseStatus;
     } finally {
@@ -135,47 +122,15 @@ export class LicenseClient {
 }
 
 /**
- * Derive a stable instance id (domain lock) from the app's URL/hostname.
- * We hash it so the raw domain isn't sent in the clear and ids are uniform.
+ * Mask an email for the console watermark: keep the first character of the
+ * local part and the full domain, star out the rest. `alice@example.com` →
+ * `a***@example.com`. Falls back to a generic label if no email is present.
  */
-export function deriveInstanceId(appUrl?: string): string {
-  const source =
-    appUrl ??
-    process.env.RADON_APP_URL ??
-    process.env.RADON_INSTANCE_ID ??
-    process.env.VERCEL_URL ??
-    process.env.RENDER_EXTERNAL_URL ??
-    hostname();
-  let host = source;
-  try {
-    host = new URL(source.includes("://") ? source : `https://${source}`).hostname;
-  } catch {
-    /* use source as-is */
+export function maskEmail(email: string | undefined): string {
+  if (!email || typeof email !== "string" || !email.includes("@")) {
+    return "***";
   }
-  return createHash("sha256").update(host.toLowerCase()).digest("hex").slice(0, 32);
-}
-
-function hostname(): string {
-  try {
-    // Avoid a hard import of node:os at module load for edge runtimes.
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return process.env.HOSTNAME ?? "localhost";
-  } catch {
-    return "localhost";
-  }
-}
-
-/**
- * Offline signed-key format (optional): `RDN1.<base64url(payload)>.<sig>`, where
- * the signature is HMAC-SHA256 over the payload using a public verification
- * secret shipped with Radon. Plain `RDN-XXXX-...` keys are NOT offline keys and
- * return null here so the endpoint check runs. This exists so licenses keep
- * working during a brief license-service outage.
- */
-function verifyOfflineKey(_key: string): { plan: string } | null {
-  // Reserved for signed keys (prefix "RDN1."). Standard keys use the endpoint.
-  if (!_key.startsWith("RDN1.")) return null;
-  // Signed-key verification would go here (HMAC over payload). For now, standard
-  // keys are the norm; this hook keeps the door open without weakening the gate.
-  return null;
+  const [local, domain] = email.split("@");
+  const head = local && local.length > 0 ? local[0] : "*";
+  return `${head}***@${domain}`;
 }

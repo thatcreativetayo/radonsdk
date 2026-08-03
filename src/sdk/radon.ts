@@ -271,9 +271,8 @@ export class Radon {
       this._licenseClient = new LicenseClient({
         licenseKey,
         verifyUrl: config.license?.verifyUrl,
-        appUrl: config.license?.appUrl,
-        instanceId: config.license?.instanceId,
         fetch: config.license?.fetch,
+        watermark: config.license?.watermark,
       });
     }
   }

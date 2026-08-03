@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Radon, LicenseRequiredError, LicenseInvalidError } from "../src/index.js";
+import { maskEmail } from "../src/pro/license.js";
 import { MemoryAdapter } from "../src/adapters/memory.js";
 
 const SECRET = "pro-test-secret";
@@ -30,12 +31,12 @@ describe("license gate", () => {
   });
 
   it("unlocks pro providers after a successful license check", async () => {
-    const fetchMock = licenseFetch({ valid: true, plan: "pro" });
+    const fetchMock = licenseFetch({ valid: true, email: "buyer@example.com" });
     const auth = new Radon({
       adapter: new MemoryAdapter(),
       session: { secret: SECRET },
-      licenseKey: "RDN-TEST-KEY0-0001",
-      license: { fetch: fetchMock as unknown as typeof fetch, appUrl: "https://app.test" },
+      licenseKey: "radon_test-key-0001",
+      license: { fetch: fetchMock as unknown as typeof fetch, watermark: false },
       providers: {
         oauth: { github: { preset: "github", clientId: "x", clientSecret: "y", redirectUri: "https://a/cb" } },
         totp: {},
@@ -50,12 +51,12 @@ describe("license gate", () => {
   });
 
   it("caches the license check — no second network call", async () => {
-    const fetchMock = licenseFetch({ valid: true, plan: "pro" });
+    const fetchMock = licenseFetch({ valid: true, email: "buyer@example.com" });
     const auth = new Radon({
       adapter: new MemoryAdapter(),
       session: { secret: SECRET },
-      licenseKey: "RDN-TEST-KEY0-0002",
-      license: { fetch: fetchMock as unknown as typeof fetch, appUrl: "https://app.test" },
+      licenseKey: "radon_test-key-0002",
+      license: { fetch: fetchMock as unknown as typeof fetch, watermark: false },
       providers: { totp: {} },
     });
     await auth.init();
@@ -64,31 +65,51 @@ describe("license gate", () => {
   });
 
   it("throws LicenseInvalid when the endpoint rejects the key", async () => {
-    const fetchMock = licenseFetch({ valid: false, reason: "unknown_key" });
+    const fetchMock = licenseFetch({ valid: false });
     const auth = new Radon({
       adapter: new MemoryAdapter(),
       session: { secret: SECRET },
-      licenseKey: "RDN-BAD0-BAD0-BAD0",
-      license: { fetch: fetchMock as unknown as typeof fetch, appUrl: "https://app.test" },
+      licenseKey: "radon_bad-key",
+      license: { fetch: fetchMock as unknown as typeof fetch, watermark: false },
       providers: { phoneOtp: { sender: { send: async () => ({ provider: "x" }) } } },
     });
     await expect(auth.init()).rejects.toBeInstanceOf(LicenseInvalidError);
   });
 
-  it("sends the domain-lock instanceId to the endpoint", async () => {
-    const fetchMock = licenseFetch({ valid: true, plan: "pro" });
+  it("sends { key } to the /verify endpoint (no domain-lock)", async () => {
+    const fetchMock = licenseFetch({ valid: true, email: "buyer@example.com" });
     const auth = new Radon({
       adapter: new MemoryAdapter(),
       session: { secret: SECRET },
-      licenseKey: "RDN-TEST-KEY0-0003",
-      license: { fetch: fetchMock as unknown as typeof fetch, appUrl: "https://myapp.example.com" },
+      licenseKey: "radon_test-key-0003",
+      license: { fetch: fetchMock as unknown as typeof fetch, watermark: false },
       providers: { totp: {} },
     });
     await auth.init();
     const body = JSON.parse(fetchMock.mock.calls[0]![1]!.body as string);
-    expect(body.licenseKey).toBe("RDN-TEST-KEY0-0003");
-    expect(typeof body.instanceId).toBe("string");
-    expect(body.instanceId.length).toBeGreaterThan(0);
+    expect(body.key).toBe("radon_test-key-0003");
+    // No domain-lock fields are sent anymore.
+    expect(body.instanceId).toBeUndefined();
+    expect(body.licenseKey).toBeUndefined();
+  });
+
+  it("prints a masked-email watermark on successful init", async () => {
+    const fetchMock = licenseFetch({ valid: true, email: "alice@example.com" });
+    const logs: string[] = [];
+    // Watermark uses console.log; capture it.
+    const spy = vi.spyOn(console, "log").mockImplementation((m?: unknown) => {
+      logs.push(String(m));
+    });
+    const auth = new Radon({
+      adapter: new MemoryAdapter(),
+      session: { secret: SECRET },
+      licenseKey: "radon_test-key-0004",
+      license: { fetch: fetchMock as unknown as typeof fetch },
+      providers: { totp: {} },
+    });
+    await auth.init();
+    spy.mockRestore();
+    expect(logs.some((l) => l.includes("[radon] licensed to: a***@example.com"))).toBe(true);
   });
 
   it("free-tier providers work without any license or init()", async () => {
@@ -101,5 +122,16 @@ describe("license gate", () => {
     });
     const { user } = await auth.emailPassword.signup({ email: "f@b.com", password: "password123" });
     expect(user.email).toBe("f@b.com");
+  });
+});
+
+describe("maskEmail", () => {
+  it("keeps first local char + full domain", () => {
+    expect(maskEmail("alice@example.com")).toBe("a***@example.com");
+    expect(maskEmail("bob@radon.dev")).toBe("b***@radon.dev");
+  });
+  it("falls back for missing/invalid emails", () => {
+    expect(maskEmail(undefined)).toBe("***");
+    expect(maskEmail("notanemail")).toBe("***");
   });
 });

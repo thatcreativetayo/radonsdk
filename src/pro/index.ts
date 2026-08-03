@@ -16,7 +16,7 @@
 // License
 export {
   LicenseClient,
-  deriveInstanceId,
+  maskEmail,
   type LicenseClientOptions,
   type LicenseStatus,
 } from "./license.js";

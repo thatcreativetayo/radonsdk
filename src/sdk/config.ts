@@ -157,14 +157,12 @@ export interface ProvidersConfig {
 
 /** License configuration for the pro tier. */
 export interface LicenseConfig {
-  /** The license key (RDN-XXXX-XXXX-XXXX). Falls back to RADON_LICENSE_KEY. */
+  /** The license key (e.g. "radon_…"). Falls back to RADON_LICENSE_KEY. */
   key?: string;
   /** Verify endpoint URL. Falls back to RADON_LICENSE_URL / the hosted service. */
   verifyUrl?: string;
-  /** App URL/domain used to derive the anti-sharing instance id. */
-  appUrl?: string;
-  /** Explicit instance id (overrides derivation from appUrl). */
-  instanceId?: string;
+  /** Print the "licensed to" console watermark on init. Default true. */
+  watermark?: boolean;
   /** Injectable fetch (tests). */
   fetch?: typeof fetch;
 }

@@ -1,0 +1,5 @@
+node_modules/
+.env
+.env.*
+licenses.json
+*.log
