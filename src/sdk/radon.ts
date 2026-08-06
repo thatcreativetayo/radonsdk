@@ -36,9 +36,9 @@ import type { RadonSdkConfig } from "./config.js";
  * stateless JWT sessions. Configure the providers you want; the rest stay off.
  *
  * @example
- * import { Radon } from "radonauth";
- * import { mongoAdapter } from "radonauth/adapters/mongo";
- * import { resendSender } from "radonauth/senders/resend";
+ * import { Radon } from "@radonsdk/auth";
+ * import { mongoAdapter } from "@radonsdk/auth/adapters/mongo";
+ * import { resendSender } from "@radonsdk/auth/senders/resend";
  *
  * const auth = new Radon({
  *   adapter: mongoAdapter(connection),

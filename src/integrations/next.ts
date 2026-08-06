@@ -11,7 +11,7 @@ import { requestToNormalized, toResponse, tokenFromRequest } from "./hono.js";
  *
  * @example
  * // app/api/auth/[...radon]/route.ts
- * import { radonNextHandler } from "radonauth/integrations/next";
+ * import { radonNextHandler } from "@radonsdk/auth/integrations/next";
  * import { auth } from "@/lib/auth";
  * const handler = radonNextHandler(auth, { basePath: "/api/auth" });
  * export const GET = handler;

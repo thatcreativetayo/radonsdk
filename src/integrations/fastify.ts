@@ -16,7 +16,7 @@ import {
  *
  * @example
  * import Fastify from "fastify";
- * import { radonFastify, requireAuth } from "radonauth/integrations/fastify";
+ * import { radonFastify, requireAuth } from "@radonsdk/auth/integrations/fastify";
  *
  * const app = Fastify();
  * await app.register(radonFastify(auth), { prefix: "/api/auth" });

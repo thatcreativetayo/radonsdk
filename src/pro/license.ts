@@ -36,7 +36,7 @@ export interface LicenseStatus {
 }
 
 const DEFAULT_VERIFY_URL =
-  process.env.RADON_LICENSE_URL ?? "https://licenses.radonauth.dev/verify";
+  process.env.RADON_LICENSE_URL ?? "https://radon-license-api.onrender.com/verify";
 
 export class LicenseClient {
   private readonly licenseKey: string;

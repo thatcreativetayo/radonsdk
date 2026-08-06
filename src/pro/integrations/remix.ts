@@ -13,7 +13,7 @@ import {
  *
  * @example
  * // app/routes/api.auth.$.tsx
- * import { radonRemix } from "radonauth/pro/integrations/remix";
+ * import { radonRemix } from "@radonsdk/auth/pro/integrations/remix";
  * import { auth } from "~/auth.server";
  * const handle = radonRemix(auth, { basePath: "/api/auth" });
  * export const loader = ({ request }: { request: Request }) => handle(request);

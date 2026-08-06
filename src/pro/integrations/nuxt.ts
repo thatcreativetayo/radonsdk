@@ -13,7 +13,7 @@ import {
  *
  * @example
  * // server/routes/api/auth/[...].ts
- * import { radonNuxt } from "radonauth/pro/integrations/nuxt";
+ * import { radonNuxt } from "@radonsdk/auth/pro/integrations/nuxt";
  * import { auth } from "~/server/utils/auth";
  * export default radonNuxt(auth, { basePath: "/api/auth" });
  */

@@ -16,7 +16,7 @@ import {
  *
  * @example
  * import express from "express";
- * import { radonExpress, requireAuth } from "radonauth/integrations/express";
+ * import { radonExpress, requireAuth } from "@radonsdk/auth/integrations/express";
  *
  * const app = express();
  * app.use(express.json());

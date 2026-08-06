@@ -18,7 +18,7 @@ import {
  *
  * @example
  * import { Hono } from "hono";
- * import { radonHono, requireAuth } from "radonauth/integrations/hono";
+ * import { radonHono, requireAuth } from "@radonsdk/auth/integrations/hono";
  *
  * const app = new Hono();
  * app.all("/api/auth/*", radonHono(auth, { basePath: "/api/auth" }));

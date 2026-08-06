@@ -20,7 +20,7 @@ import {
  * import Koa from "koa";
  * import bodyParser from "koa-bodyparser";
  * import mount from "koa-mount";
- * import { radonKoa, requireAuth } from "radonauth/pro/integrations/koa";
+ * import { radonKoa, requireAuth } from "@radonsdk/auth/pro/integrations/koa";
  *
  * const app = new Koa();
  * app.use(bodyParser());

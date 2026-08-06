@@ -13,7 +13,7 @@ import {
  *
  * @example
  * // src/routes/api/auth/[...radon]/+server.ts
- * import { radonSvelteKit } from "radonauth/pro/integrations/sveltekit";
+ * import { radonSvelteKit } from "@radonsdk/auth/pro/integrations/sveltekit";
  * import { auth } from "$lib/auth";
  * const handle = radonSvelteKit(auth, { basePath: "/api/auth" });
  * export const GET = ({ request }) => handle(request);

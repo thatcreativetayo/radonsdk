@@ -1,5 +1,5 @@
 {
-  "name": "radonauth",
+  "name": "@radonsdk/auth",
   "version": "0.1.0",
   "description": "Provider-agnostic, database-agnostic authentication for Node. Email codes, magic links, password auth, Google OAuth, JWT sessions, and framework integrations — bring your own database.",
   "keywords": [

@@ -6,9 +6,9 @@ email + password (with reset), and Google OAuth — over **any** database, with
 service, no per-MAU pricing, no vendor lock-in.
 
 ```ts
-import { Radon } from "radonauth";
-import { postgresAdapter } from "radonauth/adapters/postgres";
-import { resendSender } from "radonauth/senders/resend";
+import { Radon } from "@radonsdk/auth";
+import { postgresAdapter } from "@radonsdk/auth/adapters/postgres";
+import { resendSender } from "@radonsdk/auth/senders/resend";
 
 const auth = new Radon({
   adapter: postgresAdapter(pool),
@@ -39,7 +39,7 @@ const auth = new Radon({
 ### 1. Install
 
 ```bash
-npm install radonauth
+npm install @radonsdk/auth
 # your database driver (pick one):
 npm install pg              # or mongoose / mysql2 / better-sqlite3 / @supabase/supabase-js / firebase-admin
 ```
@@ -58,9 +58,9 @@ RESEND_API_KEY=re_...                  # or your chosen provider's key
 
 ```ts
 // lib/auth.ts
-import { Radon } from "radonauth";
-import { postgresAdapter } from "radonauth/adapters/postgres";
-import { resendSender } from "radonauth/senders/resend";
+import { Radon } from "@radonsdk/auth";
+import { postgresAdapter } from "@radonsdk/auth/adapters/postgres";
+import { resendSender } from "@radonsdk/auth/senders/resend";
 import { Pool } from "pg";
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
@@ -94,7 +94,7 @@ flow under one mount point (routes listed [below](#http-routes)).
 
 ```ts
 // app/api/auth/[...radon]/route.ts
-import { radonNextHandler } from "radonauth/integrations/next";
+import { radonNextHandler } from "@radonsdk/auth/integrations/next";
 import { auth } from "@/lib/auth";
 
 const handler = radonNextHandler(auth, { basePath: "/api/auth" });
@@ -105,7 +105,7 @@ export const POST = handler;
 Protect a route / read the user:
 
 ```ts
-import { getUserFromRequest } from "radonauth/integrations/next";
+import { getUserFromRequest } from "@radonsdk/auth/integrations/next";
 import { auth } from "@/lib/auth";
 
 export async function GET(req: Request) {
@@ -120,7 +120,7 @@ export async function GET(req: Request) {
 
 ```ts
 import express from "express";
-import { radonExpress, requireAuth } from "radonauth/integrations/express";
+import { radonExpress, requireAuth } from "@radonsdk/auth/integrations/express";
 import { auth } from "./lib/auth";
 
 const app = express();
@@ -135,7 +135,7 @@ app.get("/me", requireAuth(auth), (req, res) => res.json(req.radonUser));
 
 ```ts
 import Fastify from "fastify";
-import { radonFastify, requireAuth } from "radonauth/integrations/fastify";
+import { radonFastify, requireAuth } from "@radonsdk/auth/integrations/fastify";
 import { auth } from "./lib/auth";
 
 const app = Fastify();
@@ -149,7 +149,7 @@ app.get("/me", { preHandler: requireAuth(auth) }, (req) => req.radonUser);
 
 ```ts
 import { Hono } from "hono";
-import { radonHono, requireAuth } from "radonauth/integrations/hono";
+import { radonHono, requireAuth } from "@radonsdk/auth/integrations/hono";
 import { auth } from "./lib/auth";
 
 const app = new Hono();
@@ -235,7 +235,7 @@ const current = await auth.getSessionUser(token);           // verify + load use
 Verify a token anywhere without an SDK instance — same secret:
 
 ```ts
-import { verifyToken } from "radonauth";
+import { verifyToken } from "@radonsdk/auth";
 const claims = verifyToken(req.cookies.radon_session, process.env.RADON_SECRET!);
 ```
 
@@ -293,10 +293,10 @@ emailCode: {
 Each is a separate import so you only pull in what you use.
 
 ```ts
-import { resendSender }   from "radonauth/senders/resend";    // default
-import { sendgridSender } from "radonauth/senders/sendgrid";
-import { postmarkSender } from "radonauth/senders/postmark";
-import { sesSender }      from "radonauth/senders/ses";        // needs @aws-sdk/client-sesv2
+import { resendSender }   from "@radonsdk/auth/senders/resend";    // default
+import { sendgridSender } from "@radonsdk/auth/senders/sendgrid";
+import { postmarkSender } from "@radonsdk/auth/senders/postmark";
+import { sesSender }      from "@radonsdk/auth/senders/ses";        // needs @aws-sdk/client-sesv2
 
 resendSender({ apiKey, from: "Acme <auth@acme.com>" });
 sendgridSender({ apiKey, from: "auth@acme.com" });
@@ -307,7 +307,7 @@ sesSender({ region: "us-east-1", from: "auth@acme.com" });
 **Failover across providers:**
 
 ```ts
-import { multiSender } from "radonauth";
+import { multiSender } from "@radonsdk/auth";
 const sender = multiSender(
   [resendSender({ apiKey }), sendgridSender({ apiKey: sg })],
   { onError: (e, i) => console.warn(`sender ${i} failed`, e) },
@@ -317,7 +317,7 @@ const sender = multiSender(
 Writing your own is one method:
 
 ```ts
-import type { EmailSender } from "radonauth";
+import type { EmailSender } from "@radonsdk/auth";
 const mySender: EmailSender = {
   async send({ to, subject, html, text }) {
     await myTransport(to, subject, html ?? text);
@@ -335,13 +335,13 @@ tables via `auth.init()`; Prisma/Supabase/Firebase use schemas you define (see
 each adapter's docs in source, or the adapter reference).
 
 ```ts
-import { mongoAdapter }    from "radonauth/adapters/mongo";       // Mongoose Connection
-import { postgresAdapter } from "radonauth/adapters/postgres";    // pg Pool
-import { mysqlAdapter }    from "radonauth/adapters/mysql";       // mysql2 Pool
-import { sqliteAdapter }   from "radonauth/adapters/sqlite";      // better-sqlite3 Database
-import { prismaAdapter }   from "radonauth/adapters/prisma";      // PrismaClient
-import { supabaseAdapter } from "radonauth/adapters/supabase";    // SupabaseClient (service role)
-import { firebaseAdapter } from "radonauth/adapters/firebase";    // Firestore
+import { mongoAdapter }    from "@radonsdk/auth/adapters/mongo";       // Mongoose Connection
+import { postgresAdapter } from "@radonsdk/auth/adapters/postgres";    // pg Pool
+import { mysqlAdapter }    from "@radonsdk/auth/adapters/mysql";       // mysql2 Pool
+import { sqliteAdapter }   from "@radonsdk/auth/adapters/sqlite";      // better-sqlite3 Database
+import { prismaAdapter }   from "@radonsdk/auth/adapters/prisma";      // PrismaClient
+import { supabaseAdapter } from "@radonsdk/auth/adapters/supabase";    // SupabaseClient (service role)
+import { firebaseAdapter } from "@radonsdk/auth/adapters/firebase";    // Firestore
 ```
 
 ---
@@ -396,7 +396,7 @@ Pro features require a license key. Set it in config and call `await auth.init()
 result for the process lifetime (never per request).
 
 ```ts
-import { Radon } from "radonauth";
+import { Radon } from "@radonsdk/auth";
 
 const auth = new Radon({
   adapter,
@@ -454,7 +454,7 @@ digitalocean, microsoft, azuread, apple, wordpress, okta, auth0, shopify, steam.
 Some need per-instance params — use the builder presets:
 
 ```ts
-import { microsoftPreset, shopifyPreset, oktaPreset, auth0Preset } from "radonauth/pro/oauth";
+import { microsoftPreset, shopifyPreset, oktaPreset, auth0Preset } from "@radonsdk/auth/pro/oauth";
 
 oauth: {
   work:   { preset: microsoftPreset({ tenant: "your-tenant-id" }), clientId, clientSecret, redirectUri },
@@ -491,7 +491,7 @@ Same shape as email codes, over SMS. Twilio is the default transport (pluggable
 like email senders).
 
 ```ts
-import { twilioSender } from "radonauth/pro/sms";
+import { twilioSender } from "@radonsdk/auth/pro/sms";
 
 providers: { phoneOtp: { sender: twilioSender({ accountSid, authToken, from: "+14155550123" }) } }
 
@@ -546,12 +546,12 @@ const { user } = await auth.webauthn.finishAuthentication({ userId, response, ex
 Completing the set of ten. Same mount-and-go pattern as the free four.
 
 ```ts
-import { radonNestHandler, createRadonAuthGuard } from "radonauth/pro/integrations/nestjs";
-import { radonKoa }       from "radonauth/pro/integrations/koa";
-import { radonSvelteKit } from "radonauth/pro/integrations/sveltekit";
-import { radonNuxt }      from "radonauth/pro/integrations/nuxt";
-import { radonRemix }     from "radonauth/pro/integrations/remix";
-import { radonAstro }     from "radonauth/pro/integrations/astro";
+import { radonNestHandler, createRadonAuthGuard } from "@radonsdk/auth/pro/integrations/nestjs";
+import { radonKoa }       from "@radonsdk/auth/pro/integrations/koa";
+import { radonSvelteKit } from "@radonsdk/auth/pro/integrations/sveltekit";
+import { radonNuxt }      from "@radonsdk/auth/pro/integrations/nuxt";
+import { radonRemix }     from "@radonsdk/auth/pro/integrations/remix";
+import { radonAstro }     from "@radonsdk/auth/pro/integrations/astro";
 ```
 
 Each mounts on a catch-all route (`/api/auth/*`) and exposes the same routes as

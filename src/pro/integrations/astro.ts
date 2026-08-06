@@ -13,7 +13,7 @@ import {
  *
  * @example
  * // src/pages/api/auth/[...radon].ts
- * import { radonAstro } from "radonauth/pro/integrations/astro";
+ * import { radonAstro } from "@radonsdk/auth/pro/integrations/astro";
  * import { auth } from "../../../lib/auth";
  * const handle = radonAstro(auth, { basePath: "/api/auth" });
  * export const GET = ({ request }: { request: Request }) => handle(request);
