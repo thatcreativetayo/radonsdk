@@ -1,6 +1,6 @@
 {
   "name": "@radonsdk/storage",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "One unified, provider-agnostic API for 25+ file-storage providers — object storage, CDN/media, self-hosted, and dev/local. Write storage.upload() once, swap providers via config. Signed URLs, resumable/chunked uploads, multi-provider failover, and bring-your-own-provider. Own your data, no vendor lock-in.",
   "keywords": [
     "storage",
@@ -29,11 +29,11 @@
   "author": "thatcreativetayo",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/thatcreativetayo/radon-storage.git"
+    "url": "git+https://github.com/thatcreativetayo/radonsdk-storage.git"
   },
-  "homepage": "https://github.com/thatcreativetayo/radon-storage#readme",
+  "homepage": "https://github.com/thatcreativetayo/radonsdk-storage#readme",
   "bugs": {
-    "url": "https://github.com/thatcreativetayo/radon-storage/issues"
+    "url": "https://github.com/thatcreativetayo/radonsdk-storage/issues"
   },
   "publishConfig": {
     "access": "public"
