@@ -1,0 +1,153 @@
+{
+  "name": "@radonsdk/ai",
+  "version": "0.1.0",
+  "description": "One unified, provider-agnostic API for 10 AI model providers — OpenAI, Anthropic, Google Gemini, Groq, Mistral, DeepSeek, OpenRouter, Ollama, xAI (Grok), Together AI. Write chat() once and swap providers via config. Normalized streaming, one tool schema that works everywhere, and a raw-client escape hatch. Own your stack, no lock-in.",
+  "keywords": [
+    "ai",
+    "llm",
+    "openai",
+    "anthropic",
+    "claude",
+    "gemini",
+    "groq",
+    "mistral",
+    "deepseek",
+    "openrouter",
+    "ollama",
+    "grok",
+    "together-ai",
+    "chat-completion",
+    "streaming",
+    "tool-calling",
+    "function-calling",
+    "embeddings",
+    "provider-agnostic",
+    "unified-api"
+  ],
+  "license": "MIT",
+  "author": "thatcreativetayo",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thatcreativetayo/radon-ai.git"
+  },
+  "homepage": "https://github.com/thatcreativetayo/radon-ai#readme",
+  "bugs": {
+    "url": "https://github.com/thatcreativetayo/radon-ai/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./providers/openai-compatible": {
+      "types": "./dist/providers/openai-compatible.d.ts",
+      "import": "./dist/providers/openai-compatible.js",
+      "require": "./dist/providers/openai-compatible.cjs"
+    },
+    "./providers/openai": {
+      "types": "./dist/providers/openai.d.ts",
+      "import": "./dist/providers/openai.js",
+      "require": "./dist/providers/openai.cjs"
+    },
+    "./providers/anthropic": {
+      "types": "./dist/providers/anthropic.d.ts",
+      "import": "./dist/providers/anthropic.js",
+      "require": "./dist/providers/anthropic.cjs"
+    },
+    "./providers/groq": {
+      "types": "./dist/providers/groq.d.ts",
+      "import": "./dist/providers/groq.js",
+      "require": "./dist/providers/groq.cjs"
+    },
+    "./providers/google": {
+      "types": "./dist/providers/google.d.ts",
+      "import": "./dist/providers/google.js",
+      "require": "./dist/providers/google.cjs"
+    },
+    "./providers/mistral": {
+      "types": "./dist/providers/mistral.d.ts",
+      "import": "./dist/providers/mistral.js",
+      "require": "./dist/providers/mistral.cjs"
+    },
+    "./providers/deepseek": {
+      "types": "./dist/providers/deepseek.d.ts",
+      "import": "./dist/providers/deepseek.js",
+      "require": "./dist/providers/deepseek.cjs"
+    },
+    "./providers/openrouter": {
+      "types": "./dist/providers/openrouter.d.ts",
+      "import": "./dist/providers/openrouter.js",
+      "require": "./dist/providers/openrouter.cjs"
+    },
+    "./providers/xai": {
+      "types": "./dist/providers/xai.d.ts",
+      "import": "./dist/providers/xai.js",
+      "require": "./dist/providers/xai.cjs"
+    },
+    "./providers/together": {
+      "types": "./dist/providers/together.d.ts",
+      "import": "./dist/providers/together.js",
+      "require": "./dist/providers/together.cjs"
+    },
+    "./providers/ollama": {
+      "types": "./dist/providers/ollama.d.ts",
+      "import": "./dist/providers/ollama.js",
+      "require": "./dist/providers/ollama.cjs"
+    },
+    "./pro/license": {
+      "types": "./dist/pro/license.d.ts",
+      "import": "./dist/pro/license.js",
+      "require": "./dist/pro/license.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "audit": "npm audit --omit=dev",
+    "prepublishOnly": "npm run build"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {},
+  "peerDependencies": {
+    "@anthropic-ai/sdk": ">=0.30",
+    "@google/generative-ai": ">=0.21",
+    "@mistralai/mistralai": ">=1",
+    "groq-sdk": ">=0.7",
+    "openai": ">=4",
+    "together-ai": ">=0.9"
+  },
+  "peerDependenciesMeta": {
+    "@anthropic-ai/sdk": { "optional": true },
+    "@google/generative-ai": { "optional": true },
+    "@mistralai/mistralai": { "optional": true },
+    "groq-sdk": { "optional": true },
+    "openai": { "optional": true },
+    "together-ai": { "optional": true }
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsup": "^8.3.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}
