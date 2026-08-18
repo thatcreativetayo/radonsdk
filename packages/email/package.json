@@ -1,0 +1,167 @@
+{
+  "name": "@radonsdk/email",
+  "version": "0.1.0",
+  "description": "One unified, provider-agnostic API for 16 email providers — Western, African, and raw cloud. Write email.send() once, swap providers via config. Batch sends, template interpolation, and normalized delivery webhooks. Own your data, no vendor lock-in.",
+  "keywords": [
+    "email",
+    "transactional-email",
+    "resend",
+    "sendgrid",
+    "postmark",
+    "aws-ses",
+    "mailgun",
+    "brevo",
+    "termii",
+    "mailjet",
+    "sparkpost",
+    "mailersend",
+    "smtp",
+    "zeptomail",
+    "amazon-pinpoint",
+    "webhooks",
+    "provider-agnostic",
+    "africa"
+  ],
+  "license": "MIT",
+  "author": "thatcreativetayo",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thatcreativetayo/radon-email.git"
+  },
+  "homepage": "https://github.com/thatcreativetayo/radon-email#readme",
+  "bugs": {
+    "url": "https://github.com/thatcreativetayo/radon-email/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./providers/resend": {
+      "types": "./dist/providers/resend.d.ts",
+      "import": "./dist/providers/resend.js",
+      "require": "./dist/providers/resend.cjs"
+    },
+    "./providers/sendgrid": {
+      "types": "./dist/providers/sendgrid.d.ts",
+      "import": "./dist/providers/sendgrid.js",
+      "require": "./dist/providers/sendgrid.cjs"
+    },
+    "./providers/smtp": {
+      "types": "./dist/providers/smtp.d.ts",
+      "import": "./dist/providers/smtp.js",
+      "require": "./dist/providers/smtp.cjs"
+    },
+    "./providers/postmark": {
+      "types": "./dist/providers/postmark.d.ts",
+      "import": "./dist/providers/postmark.js",
+      "require": "./dist/providers/postmark.cjs"
+    },
+    "./providers/ses": {
+      "types": "./dist/providers/ses.d.ts",
+      "import": "./dist/providers/ses.js",
+      "require": "./dist/providers/ses.cjs"
+    },
+    "./providers/mailgun": {
+      "types": "./dist/providers/mailgun.d.ts",
+      "import": "./dist/providers/mailgun.js",
+      "require": "./dist/providers/mailgun.cjs"
+    },
+    "./providers/brevo": {
+      "types": "./dist/providers/brevo.d.ts",
+      "import": "./dist/providers/brevo.js",
+      "require": "./dist/providers/brevo.cjs"
+    },
+    "./providers/loops": {
+      "types": "./dist/providers/loops.d.ts",
+      "import": "./dist/providers/loops.js",
+      "require": "./dist/providers/loops.cjs"
+    },
+    "./providers/termii": {
+      "types": "./dist/providers/termii.d.ts",
+      "import": "./dist/providers/termii.js",
+      "require": "./dist/providers/termii.cjs"
+    },
+    "./providers/mailjet": {
+      "types": "./dist/providers/mailjet.d.ts",
+      "import": "./dist/providers/mailjet.js",
+      "require": "./dist/providers/mailjet.cjs"
+    },
+    "./providers/sparkpost": {
+      "types": "./dist/providers/sparkpost.d.ts",
+      "import": "./dist/providers/sparkpost.js",
+      "require": "./dist/providers/sparkpost.cjs"
+    },
+    "./providers/elasticemail": {
+      "types": "./dist/providers/elasticemail.d.ts",
+      "import": "./dist/providers/elasticemail.js",
+      "require": "./dist/providers/elasticemail.cjs"
+    },
+    "./providers/mailersend": {
+      "types": "./dist/providers/mailersend.d.ts",
+      "import": "./dist/providers/mailersend.js",
+      "require": "./dist/providers/mailersend.cjs"
+    },
+    "./providers/smtp2go": {
+      "types": "./dist/providers/smtp2go.d.ts",
+      "import": "./dist/providers/smtp2go.js",
+      "require": "./dist/providers/smtp2go.cjs"
+    },
+    "./providers/pinpoint": {
+      "types": "./dist/providers/pinpoint.d.ts",
+      "import": "./dist/providers/pinpoint.js",
+      "require": "./dist/providers/pinpoint.cjs"
+    },
+    "./providers/zeptomail": {
+      "types": "./dist/providers/zeptomail.d.ts",
+      "import": "./dist/providers/zeptomail.js",
+      "require": "./dist/providers/zeptomail.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "audit": "npm audit --omit=dev",
+    "prepublishOnly": "npm run build"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {},
+  "optionalDependencies": {
+    "nodemailer": "^6.9.0"
+  },
+  "peerDependencies": {
+    "nodemailer": "^6.9.0"
+  },
+  "peerDependenciesMeta": {
+    "nodemailer": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/nodemailer": "^6.4.0",
+    "tsup": "^8.3.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}
