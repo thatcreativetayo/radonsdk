@@ -402,7 +402,6 @@ const auth = new Radon({
   adapter,
   session: { secret: process.env.RADON_SECRET! },
   licenseKey: process.env.RADON_LICENSE_KEY,   // or falls back to that env var
-  license: { appUrl: "https://yourapp.com" },  // used for the anti-sharing domain lock
   providers: {
     oauth: {
       github: { preset: "github", clientId, clientSecret, redirectUri },
@@ -419,12 +418,11 @@ await auth.init();   // ← verifies the license; throws if missing/invalid
 - Configure a pro provider **without** a valid key → `auth.init()` throws
   `LicenseRequiredError` with a link to buy one, and pro getters throw until a
   license is confirmed.
-- **Keys are domain-locked**: the first deployment to activate a key binds it
-  (via a hashed `instanceId` derived from `appUrl`). A leaked key is useless on
-  another domain. Keys are short and readable: `RDN-XXXX-XXXX-XXXX`.
-- The verify service is a tiny, self-hostable Express app — see
-  [`license-service/`](./license-service). It's the only always-on
-  infrastructure in the whole product.
+- **One key, every project, forever.** A license is a one-time purchase — not a
+  subscription, and not tied to a domain or deployment. Use the same key across
+  all your apps. Keys look like `radon_<uuid>`.
+- The verify service is a tiny, self-hostable Express app. It's the only
+  always-on infrastructure in the whole product.
 
 ## OAuth — 50 providers, one engine
 
@@ -675,6 +673,10 @@ The pro session/org/key/deletion features need extra adapter methods. All 7
 built-in adapters (+ the in-memory reference) implement them. A **custom**
 adapter missing a method throws a clear `AdapterCapabilityError` naming the
 method and feature — nothing fails silently.
+
+## Documentation
+
+Full documentation, guides, and the API reference live at **[radonsdk.xyz/docs](https://radonsdk.xyz/docs)**.
 
 ## License
 

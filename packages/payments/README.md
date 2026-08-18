@@ -144,7 +144,7 @@ Register handlers as hooks (below), or use the return value of `handle()`.
 
 ## Coupons (provider-agnostic)
 
-Coupons live in Radon, not the provider — so one coupon works identically across all 32. The discount is applied **before** the provider is charged; a redemption is recorded only after the charge succeeds.
+Coupons live in Radon, not the provider — so one coupon works identically across every provider. The discount is applied **before** the provider is charged; a redemption is recorded only after the charge succeeds.
 
 ```ts
 await payments.coupons.create({ code: "LAUNCH20", type: "percentage", value: 20, maxRedemptions: 100 });
@@ -277,6 +277,10 @@ The core (`import { RadonPayments } from "@radonsdk/payments"`) contains **zero 
 ## API surface
 
 `RadonPayments`, `createPayments`, `money` / `majorMoney` / `toMinorUnits` / `formatMinorUnits`, `BaseProvider`, `registerProvider`, `FREE_PROVIDERS` / `isProProvider`, `LicenseClient`, the `HttpClient` + signature helpers (for BYO adapters), and every typed error (`PaymentError`, `LicenseRequiredError`, `UnsupportedOperationError`, `WebhookSignatureError`, …). All types are exported.
+
+## Documentation
+
+Full documentation, guides, and the API reference live at **[radonsdk.xyz/docs](https://radonsdk.xyz/docs)**.
 
 ## License
 

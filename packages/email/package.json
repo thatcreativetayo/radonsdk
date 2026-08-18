@@ -26,11 +26,12 @@
   "author": "thatcreativetayo",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/thatcreativetayo/radon-email.git"
+    "url": "git+https://github.com/radon-sdk/radon.git",
+    "directory": "packages/email"
   },
-  "homepage": "https://github.com/thatcreativetayo/radon-email#readme",
+  "homepage": "https://github.com/radon-sdk/radon/tree/main/packages/email#readme",
   "bugs": {
-    "url": "https://github.com/thatcreativetayo/radon-email/issues"
+    "url": "https://github.com/radon-sdk/radon/issues"
   },
   "publishConfig": {
     "access": "public"

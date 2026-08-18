@@ -28,11 +28,12 @@
   "author": "thatcreativetayo",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/thatcreativetayo/radon-payments.git"
+    "url": "git+https://github.com/radon-sdk/radon.git",
+    "directory": "packages/payments"
   },
-  "homepage": "https://github.com/thatcreativetayo/radon-payments#readme",
+  "homepage": "https://github.com/radon-sdk/radon/tree/main/packages/payments#readme",
   "bugs": {
-    "url": "https://github.com/thatcreativetayo/radon-payments/issues"
+    "url": "https://github.com/radon-sdk/radon/issues"
   },
   "publishConfig": {
     "access": "public"

@@ -59,7 +59,7 @@ export interface ProviderConstructor {
 }
 
 /**
- * THE interface. All 30 built-in adapters — and any bring-your-own provider —
+ * THE interface. All 24 built-in adapters — and any bring-your-own provider —
  * implement exactly this. Provider-specific quirks are absorbed inside the
  * adapter; they never leak onto the public API.
  *

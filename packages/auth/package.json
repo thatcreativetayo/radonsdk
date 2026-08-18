@@ -24,11 +24,12 @@
   "author": "thatcreativetayo",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/thatcreativetayo/radon-sdk.git"
+    "url": "git+https://github.com/radon-sdk/radon.git",
+    "directory": "packages/auth"
   },
-  "homepage": "https://github.com/thatcreativetayo/radon-sdk#readme",
+  "homepage": "https://github.com/radon-sdk/radon/tree/main/packages/auth#readme",
   "bugs": {
-    "url": "https://github.com/thatcreativetayo/radon-sdk/issues"
+    "url": "https://github.com/radon-sdk/radon/issues"
   },
   "publishConfig": {
     "access": "public"

@@ -247,7 +247,10 @@ A splitting bundler only includes the adapters you actually use.
 
 ---
 
+## Documentation
+
+Full documentation, guides, and the API reference live at **[radonsdk.xyz/docs](https://radonsdk.xyz/docs)**.
+
 ## License
 
 MIT © Radon SDK. The Radon Pro tier is governed by the license key you configure; see https://radonsdk.xyz/pricing.
-"# radonsdk-email" 

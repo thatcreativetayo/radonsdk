@@ -6,8 +6,8 @@ import { registerBuiltin } from "./core/registry.js";
  * Each entry maps a slug to a loader that **dynamically imports** the adapter
  * module. The import runs only when that provider is first used, so a dev who
  * configures Stripe + Paystack never loads (or, under a splitting bundler,
- * bundles) the other 28 adapters. This is the mechanism that keeps one package
- * lean instead of eagerly pulling in 30 adapters' code.
+ * bundles) the other adapters. This is the mechanism that keeps one package
+ * lean instead of eagerly pulling in all 24 adapters' code.
  *
  * This file lives at the package root (sibling of index.ts) on purpose: the
  * relative `./providers/<slug>.js` specifier then resolves identically whether

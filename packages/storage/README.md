@@ -306,7 +306,10 @@ The core (`import { RadonStorage } from "@radonsdk/storage"`) contains **zero pr
 
 `RadonStorage`, `createStorage`, `BaseProvider` / `S3CompatibleProvider`, `registerProvider` / `hasProvider` / `knownProviders`, `FREE_PROVIDERS` / `isProProvider` / `PRO_FEATURES`, `LicenseClient`, `runFailover`, the `SigV4Signer` + `HttpClient` + signature/XML helpers (for BYO adapters), and every typed error (`StorageError`, `LicenseRequiredError`, `UnsupportedOperationError`, `ObjectNotFoundError`, `AllProvidersFailedError`, …). All types are exported.
 
+## Documentation
+
+Full documentation, guides, and the API reference live at **[radonsdk.xyz/docs](https://radonsdk.xyz/docs)**.
+
 ## License
 
 MIT © Radon SDK. The SDK is MIT-licensed; the Pro tier requires a commercial license key at runtime for Pro providers and features.
-"# radonsdk-storage" 

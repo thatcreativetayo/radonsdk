@@ -26,7 +26,7 @@ export interface DiscountResult {
  * Sits in core, above every adapter: `charge()` calls {@link apply} to resolve
  * and validate a coupon, reduces the charge amount, and only then hands the
  * discounted total to the provider. The provider never learns a coupon existed —
- * which is exactly why the same coupon works across all 30 of them.
+ * which is exactly why the same coupon works across all of them.
  *
  * `create`/`validate`/`apply`/`expire` and usage caps are all here. Redemptions
  * are recorded via {@link redeem} once the underlying charge succeeds, so a

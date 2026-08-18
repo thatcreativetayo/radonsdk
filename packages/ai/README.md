@@ -295,7 +295,10 @@ The core (`import { RadonAI } from "@radonsdk/ai"`) contains **zero provider cod
 
 `RadonAI`, `createAI`, the unified types (`ChatMessage`, `Tool`, `ToolCall`, `ChatOptions`, `ChatResult`, `StreamChunk`, `EmbedOptions`, …), `ChatStream`, `BaseProvider` / `OpenAICompatibleProvider`, `registerProvider`, `FREE_PROVIDERS` / `isProProvider` / `PRO_FEATURES`, `LicenseClient`, the `HttpClient` + `parseSSE` + tool-normalization helpers (for BYO adapters), and every typed error. All types are exported.
 
+## Documentation
+
+Full documentation, guides, and the API reference live at **[radonsdk.xyz/docs](https://radonsdk.xyz/docs)**.
+
 ## License
 
 MIT © Radon SDK. The SDK is MIT-licensed; the Pro tier requires a commercial license key at runtime for Pro providers and features.
-"# radonsdk-ai" 

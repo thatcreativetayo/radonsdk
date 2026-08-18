@@ -1,5 +1,5 @@
 /**
- * @radonsdk/payments — one unified, provider-agnostic API for 30+ payment
+ * @radonsdk/payments — one unified, provider-agnostic API for 24 payment
  * providers (global, African, crypto).
  *
  * The core exported here contains no provider code. Adapters are loaded on
