@@ -1,0 +1,6 @@
+packages:
+  - "packages/*"
+
+# esbuild ships with tsup; approve its post-install build script.
+onlyBuiltDependencies:
+  - esbuild
