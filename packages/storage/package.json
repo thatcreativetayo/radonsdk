@@ -29,12 +29,12 @@
   "author": "thatcreativetayo",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/radon-sdk/radon.git",
+    "url": "git+https://github.com/thatcreativetayo/radonsdk.git",
     "directory": "packages/storage"
   },
-  "homepage": "https://github.com/radon-sdk/radon/tree/main/packages/storage#readme",
+  "homepage": "https://github.com/thatcreativetayo/radonsdk/tree/main/packages/storage#readme",
   "bugs": {
-    "url": "https://github.com/radon-sdk/radon/issues"
+    "url": "https://github.com/thatcreativetayo/radonsdk/issues"
   },
   "publishConfig": {
     "access": "public"
