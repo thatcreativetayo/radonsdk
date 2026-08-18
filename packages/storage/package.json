@@ -1,0 +1,208 @@
+{
+  "name": "@radonsdk/storage",
+  "version": "0.1.1",
+  "description": "One unified, provider-agnostic API for 25+ file-storage providers — object storage, CDN/media, self-hosted, and dev/local. Write storage.upload() once, swap providers via config. Signed URLs, resumable/chunked uploads, multi-provider failover, and bring-your-own-provider. Own your data, no vendor lock-in.",
+  "keywords": [
+    "storage",
+    "object-storage",
+    "file-storage",
+    "s3",
+    "aws-s3",
+    "cloudflare-r2",
+    "supabase-storage",
+    "google-cloud-storage",
+    "azure-blob",
+    "backblaze-b2",
+    "digitalocean-spaces",
+    "minio",
+    "wasabi",
+    "bunny",
+    "cloudinary",
+    "imagekit",
+    "presigned-url",
+    "signed-url",
+    "multipart-upload",
+    "resumable-upload",
+    "provider-agnostic"
+  ],
+  "license": "MIT",
+  "author": "thatcreativetayo",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thatcreativetayo/radonsdk-storage.git"
+  },
+  "homepage": "https://github.com/thatcreativetayo/radonsdk-storage#readme",
+  "bugs": {
+    "url": "https://github.com/thatcreativetayo/radonsdk-storage/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./providers/s3": {
+      "types": "./dist/providers/s3.d.ts",
+      "import": "./dist/providers/s3.js",
+      "require": "./dist/providers/s3.cjs"
+    },
+    "./providers/r2": {
+      "types": "./dist/providers/r2.d.ts",
+      "import": "./dist/providers/r2.js",
+      "require": "./dist/providers/r2.cjs"
+    },
+    "./providers/local": {
+      "types": "./dist/providers/local.d.ts",
+      "import": "./dist/providers/local.js",
+      "require": "./dist/providers/local.cjs"
+    },
+    "./providers/supabase": {
+      "types": "./dist/providers/supabase.d.ts",
+      "import": "./dist/providers/supabase.js",
+      "require": "./dist/providers/supabase.cjs"
+    },
+    "./providers/gcs": {
+      "types": "./dist/providers/gcs.d.ts",
+      "import": "./dist/providers/gcs.js",
+      "require": "./dist/providers/gcs.cjs"
+    },
+    "./providers/azure": {
+      "types": "./dist/providers/azure.d.ts",
+      "import": "./dist/providers/azure.js",
+      "require": "./dist/providers/azure.cjs"
+    },
+    "./providers/backblaze": {
+      "types": "./dist/providers/backblaze.d.ts",
+      "import": "./dist/providers/backblaze.js",
+      "require": "./dist/providers/backblaze.cjs"
+    },
+    "./providers/spaces": {
+      "types": "./dist/providers/spaces.d.ts",
+      "import": "./dist/providers/spaces.js",
+      "require": "./dist/providers/spaces.cjs"
+    },
+    "./providers/minio": {
+      "types": "./dist/providers/minio.d.ts",
+      "import": "./dist/providers/minio.js",
+      "require": "./dist/providers/minio.cjs"
+    },
+    "./providers/wasabi": {
+      "types": "./dist/providers/wasabi.d.ts",
+      "import": "./dist/providers/wasabi.js",
+      "require": "./dist/providers/wasabi.cjs"
+    },
+    "./providers/linode": {
+      "types": "./dist/providers/linode.d.ts",
+      "import": "./dist/providers/linode.js",
+      "require": "./dist/providers/linode.cjs"
+    },
+    "./providers/vultr": {
+      "types": "./dist/providers/vultr.d.ts",
+      "import": "./dist/providers/vultr.js",
+      "require": "./dist/providers/vultr.cjs"
+    },
+    "./providers/ibm": {
+      "types": "./dist/providers/ibm.d.ts",
+      "import": "./dist/providers/ibm.js",
+      "require": "./dist/providers/ibm.cjs"
+    },
+    "./providers/oracle": {
+      "types": "./dist/providers/oracle.d.ts",
+      "import": "./dist/providers/oracle.js",
+      "require": "./dist/providers/oracle.cjs"
+    },
+    "./providers/alibaba": {
+      "types": "./dist/providers/alibaba.d.ts",
+      "import": "./dist/providers/alibaba.js",
+      "require": "./dist/providers/alibaba.cjs"
+    },
+    "./providers/scaleway": {
+      "types": "./dist/providers/scaleway.d.ts",
+      "import": "./dist/providers/scaleway.js",
+      "require": "./dist/providers/scaleway.cjs"
+    },
+    "./providers/ceph": {
+      "types": "./dist/providers/ceph.d.ts",
+      "import": "./dist/providers/ceph.js",
+      "require": "./dist/providers/ceph.cjs"
+    },
+    "./providers/storj": {
+      "types": "./dist/providers/storj.d.ts",
+      "import": "./dist/providers/storj.js",
+      "require": "./dist/providers/storj.cjs"
+    },
+    "./providers/filebase": {
+      "types": "./dist/providers/filebase.d.ts",
+      "import": "./dist/providers/filebase.js",
+      "require": "./dist/providers/filebase.cjs"
+    },
+    "./providers/tigris": {
+      "types": "./dist/providers/tigris.d.ts",
+      "import": "./dist/providers/tigris.js",
+      "require": "./dist/providers/tigris.cjs"
+    },
+    "./providers/seaweedfs": {
+      "types": "./dist/providers/seaweedfs.d.ts",
+      "import": "./dist/providers/seaweedfs.js",
+      "require": "./dist/providers/seaweedfs.cjs"
+    },
+    "./providers/vercel-blob": {
+      "types": "./dist/providers/vercel-blob.d.ts",
+      "import": "./dist/providers/vercel-blob.js",
+      "require": "./dist/providers/vercel-blob.cjs"
+    },
+    "./providers/uploadthing": {
+      "types": "./dist/providers/uploadthing.d.ts",
+      "import": "./dist/providers/uploadthing.js",
+      "require": "./dist/providers/uploadthing.cjs"
+    },
+    "./providers/bunny": {
+      "types": "./dist/providers/bunny.d.ts",
+      "import": "./dist/providers/bunny.js",
+      "require": "./dist/providers/bunny.cjs"
+    },
+    "./providers/imagekit": {
+      "types": "./dist/providers/imagekit.d.ts",
+      "import": "./dist/providers/imagekit.js",
+      "require": "./dist/providers/imagekit.cjs"
+    },
+    "./providers/cloudinary": {
+      "types": "./dist/providers/cloudinary.d.ts",
+      "import": "./dist/providers/cloudinary.js",
+      "require": "./dist/providers/cloudinary.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "audit": "npm audit --omit=dev",
+    "prepublishOnly": "npm run build"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsup": "^8.3.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}
