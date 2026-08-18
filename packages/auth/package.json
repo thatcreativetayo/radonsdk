@@ -239,6 +239,7 @@
   },
   "peerDependencies": {
     "@aws-sdk/client-sesv2": ">=3",
+    "@google-cloud/firestore": ">=6",
     "@simplewebauthn/server": ">=9",
     "@supabase/supabase-js": ">=2",
     "better-sqlite3": ">=9",
@@ -249,6 +250,7 @@
   },
   "peerDependenciesMeta": {
     "@aws-sdk/client-sesv2": { "optional": true },
+    "@google-cloud/firestore": { "optional": true },
     "@simplewebauthn/server": { "optional": true },
     "@supabase/supabase-js": { "optional": true },
     "better-sqlite3": { "optional": true },
@@ -258,6 +260,7 @@
     "pg": { "optional": true }
   },
   "devDependencies": {
+    "@google-cloud/firestore": "^7.11.6",
     "@supabase/supabase-js": "^2.45.0",
     "@types/bcryptjs": "^2.4.6",
     "@types/better-sqlite3": "^7.6.11",
