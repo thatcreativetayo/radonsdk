@@ -1,0 +1,13 @@
+# Publish only what's in the "files" array; ignore everything source/dev.
+src/
+test/
+node_modules/
+*.log
+tsconfig.json
+tsup.config.ts
+vitest.config.ts
+.gitignore
+*.tsbuildinfo
+coverage/
+.env
+.env.*
