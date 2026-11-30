@@ -19,7 +19,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node-version: [18, 20, 22]
+        # pnpm@11.8.0 requires Node.js >=22.13.
+        node-version: [22]
 
     steps:
       - name: Checkout
