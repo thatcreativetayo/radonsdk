@@ -56,3 +56,38 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+  ai-runtime-compatibility:
+    name: AI runtime tests (Node ${{ matrix.node-version }})
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [18, 20]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # pnpm 11 requires Node 22. Install dependencies first, then run Vitest
+      # directly under the older runtime to verify the AI package's Node >=18 claim.
+      - name: Setup Node 22 for dependency installation
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Setup Node ${{ matrix.node-version }} for runtime tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Test AI package
+        working-directory: packages/ai
+        run: ./node_modules/.bin/vitest run
