@@ -49,11 +49,20 @@ export function parseToolArguments(
 ): Record<string, unknown> {
   const trimmed = (raw ?? "").trim();
   if (!trimmed) return {};
+  let parsed: unknown;
   try {
-    return JSON.parse(trimmed) as Record<string, unknown>;
+    parsed = JSON.parse(trimmed);
   } catch {
     throw new InvalidToolArgumentsError(provider, toolName, raw ?? "");
   }
+
+  // JSON.parse accepts arrays, primitives, and null too. Tool arguments are
+  // contractually an object, so reject valid JSON with the wrong root shape.
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new InvalidToolArgumentsError(provider, toolName, raw ?? "");
+  }
+
+  return parsed as Record<string, unknown>;
 }
 
 // ════════════════════════════════════════════════════════════════════════════
