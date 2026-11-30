@@ -14,6 +14,7 @@ import {
   toOpenAITools,
 } from "../src/core/tools.js";
 import { InvalidToolArgumentsError } from "../src/errors.js";
+import { ChatStream, type RawStreamEvent } from "../src/core/stream.js";
 import type { ChatMessage, Tool } from "../src/core/types.js";
 
 /**
@@ -269,6 +270,32 @@ describe("tool-call response parsing (provider → unified)", () => {
       expect((err as InvalidToolArgumentsError).toolName).toBe("bad");
     }
   });
+
+  it.each(["null", "[]", "42", '"hello"', "true", "false"])(
+    "OpenAI: rejects valid JSON that is not an object (%s)",
+    (raw) => {
+      expect(() =>
+        parseOpenAIToolCalls("openai", [
+          { id: "bad", function: { name: "invalid_root", arguments: raw } },
+        ]),
+      ).toThrow(InvalidToolArgumentsError);
+    },
+  );
+
+  it.each(["null", "[]", "42", '"hello"', "true", "false"])(
+    "streaming: rejects valid JSON that is not an object (%s)",
+    async (raw) => {
+      const source: AsyncIterable<RawStreamEvent> = {
+        async *[Symbol.asyncIterator]() {
+          yield { type: "tool_call", index: 0, name: "invalid_root", argumentsDelta: raw };
+          yield { type: "finish", finishReason: "tool_calls" };
+        },
+      };
+
+      const stream = new ChatStream("openai", "test-model", source);
+      await expect(stream.final()).rejects.toBeInstanceOf(InvalidToolArgumentsError);
+    },
+  );
 
   it("Anthropic: extracts text + tool_use blocks (input is already an object)", () => {
     const { text, toolCalls } = parseAnthropicContent([

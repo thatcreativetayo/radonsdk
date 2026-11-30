@@ -1,6 +1,11 @@
 packages:
   - "packages/*"
 
+allowBuilds:
+  better-sqlite3: true
+  esbuild: true
+  protobufjs: true
+
 # Approve post-install build scripts for the few deps that need them.
 # esbuild backs tsup (build); better-sqlite3 is a native dep used by auth's
 # optional SQLite adapter tests; protobufjs is pulled in transitively.

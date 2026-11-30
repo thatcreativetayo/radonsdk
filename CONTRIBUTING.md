@@ -62,7 +62,7 @@ New third-party providers are Pro-gated by default (see each SDK's `src/core/tie
 ## Commits & pull requests
 
 - Use clear, conventional commit messages (`feat:`, `fix:`, `docs:`, `chore:`, `test:`).
-- Before opening a PR, make sure `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` all pass — the CI workflow runs exactly these on Node 18, 20, and 22.
+- Before opening a PR, make sure `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` all pass — the CI workflow runs the full checks on Node 22 and the AI package test suite on Node 18 and 20.
 - Keep PRs focused. One provider, one fix, or one feature per PR is easiest to review.
 
 ## Reporting issues

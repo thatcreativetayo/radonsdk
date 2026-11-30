@@ -1,4 +1,4 @@
-import { InvalidToolArgumentsError } from "../errors.js";
+import { parseToolArguments } from "./tools.js";
 import type { ChatResult, FinishReason, StreamChunk, ToolCall, Usage } from "./types.js";
 
 /**
@@ -155,17 +155,7 @@ export class ChatStream implements AsyncIterable<StreamChunk> {
     for (const index of indices) {
       const frag = this.toolFragments.get(index)!;
       const name = frag.name ?? "";
-      const raw = frag.args.trim();
-      let args: Record<string, unknown>;
-      if (!raw) {
-        args = {};
-      } else {
-        try {
-          args = JSON.parse(raw) as Record<string, unknown>;
-        } catch {
-          throw new InvalidToolArgumentsError(this.provider, name, frag.args);
-        }
-      }
+      const args = parseToolArguments(this.provider, name, frag.args);
       calls.push({ id: frag.id ?? `call_${index}`, name, arguments: args });
     }
     return calls;
