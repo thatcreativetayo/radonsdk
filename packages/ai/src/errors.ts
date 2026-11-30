@@ -212,7 +212,7 @@ export class NetworkError extends AIError {
   }
 }
 
-/** A model returned tool-call arguments that weren't valid JSON. Carries the raw string. */
+/** A model returned tool-call arguments that could not be parsed as a JSON object. Carries the raw string. */
 export class InvalidToolArgumentsError extends AIError {
   readonly provider: string;
   readonly toolName: string;
@@ -221,7 +221,7 @@ export class InvalidToolArgumentsError extends AIError {
   constructor(provider: string, toolName: string, rawArguments: string) {
     super(
       "invalid_tool_arguments",
-      `[${provider}] The model produced invalid JSON arguments for tool "${toolName}". ` +
+      `[${provider}] The model produced tool arguments for "${toolName}" that are not a valid JSON object. ` +
         `The raw string is available on \`error.rawArguments\`.`,
     );
     this.name = "InvalidToolArgumentsError";
