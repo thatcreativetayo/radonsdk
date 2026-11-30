@@ -271,7 +271,7 @@ describe("tool-call response parsing (provider → unified)", () => {
     }
   });
 
-  it.each(["null", "[]", "42", '"hello"'])(
+  it.each(["null", "[]", "42", '"hello"', "true", "false"])(
     "OpenAI: rejects valid JSON that is not an object (%s)",
     (raw) => {
       expect(() =>
@@ -282,7 +282,7 @@ describe("tool-call response parsing (provider → unified)", () => {
     },
   );
 
-  it.each(["null", "[]", "42", '"hello"'])(
+  it.each(["null", "[]", "42", '"hello"', "true", "false"])(
     "streaming: rejects valid JSON that is not an object (%s)",
     async (raw) => {
       const source: AsyncIterable<RawStreamEvent> = {
